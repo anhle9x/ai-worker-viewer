@@ -273,7 +273,14 @@ pub fn translate_locale(name: String, locale: &str) -> String {
             {
                 let app_name = crate::get_app_name();
                 if !app_name.contains("RustDesk") {
-                    s = s.replace("RustDesk", &app_name);
+                    // AI Worker Viewer: show the spaced name in UI text; APP_NAME itself stays
+                    // spaceless because Windows service/taskkill commands use it unquoted.
+                    let shown = if app_name == "AIWorkerViewer" {
+                        "AI Worker Viewer".to_owned()
+                    } else {
+                        app_name
+                    };
+                    s = s.replace("RustDesk", &shown);
                 } else {
                     // https://github.com/rustdesk/rustdesk-server-pro/issues/845
                     // If app_name contains "RustDesk" (e.g., "RustDesk-Admin"), we need to avoid
