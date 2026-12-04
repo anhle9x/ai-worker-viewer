@@ -161,7 +161,9 @@ jobs:
           $msi = Get-ChildItem ./Package/bin/*/Release/en-us/Package.msi | Select-Object -First 1
           mv $msi.FullName ../../Output/${{ env.OUT_NAME }}-${{ env.VERSION }}-x86_64.msi
           popd
-          Get-FileHash ./Output/* -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Out-File -Encoding ascii ./Output/SHA256SUMS
+          # Hash first, write after: piping Get-FileHash ./Output/* into a file in ./Output locks it.
+          $sums = Get-ChildItem ./Output -Include *.exe, *.msi -Recurse | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" }
+          $sums | Out-File -Encoding ascii ./Output/SHA256SUMS
           Get-Content ./Output/SHA256SUMS
 
       - name: Upload artifacts
