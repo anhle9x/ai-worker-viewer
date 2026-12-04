@@ -307,13 +307,14 @@ pub fn session_set_ai_assistant(session_id: SessionID, on: bool) {
     let _ = (session_id, on);
 }
 
-pub fn session_get_ai_assistant(session_id: SessionID) -> SyncReturn<bool> {
+/// "off", "on", or "busy" (the assistant made a call in the last few seconds).
+pub fn session_get_ai_assistant(session_id: SessionID) -> SyncReturn<String> {
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
-    return SyncReturn(crate::mcp::is_session_enabled(&session_id.to_string()));
+    return SyncReturn(crate::mcp::session_state(&session_id.to_string()).to_owned());
     #[cfg(any(target_os = "android", target_os = "ios"))]
     {
         let _ = session_id;
-        SyncReturn(false)
+        SyncReturn("off".to_owned())
     }
 }
 

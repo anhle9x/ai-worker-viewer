@@ -795,6 +795,8 @@ class _RemotePageState extends State<RemotePage>
               _ffi.ffiModel.pi.isSet.isFalse ? emptyOverlay() : Offstage(),
             ],
           ),
+          // AI Worker Viewer: shows while the AI assistant may use this session.
+          AiAssistantBanner(sessionId: _ffi.sessionId),
         ],
       );
     }
@@ -1510,6 +1512,91 @@ class CursorPaint extends StatelessWidget {
         x: x,
         y: y,
         scale: scale,
+      ),
+    );
+  }
+}
+
+/// AI Worker Viewer: a bar at the bottom of the session window while the AI assistant (the MCP
+/// bridge, src/mcp.rs) is on for this session, with a button that turns it off at once.
+class AiAssistantBanner extends StatefulWidget {
+  final SessionID sessionId;
+  const AiAssistantBanner({Key? key, required this.sessionId}) : super(key: key);
+
+  @override
+  State<AiAssistantBanner> createState() => _AiAssistantBannerState();
+}
+
+class _AiAssistantBannerState extends State<AiAssistantBanner> {
+  String _state = 'off';
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _refresh());
+  }
+
+  void _refresh() {
+    final s = bind.sessionGetAiAssistant(sessionId: widget.sessionId);
+    if (s != _state && mounted) setState(() => _state = s);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_state == 'off') return const Offstage();
+    final busy = _state == 'busy';
+    final color = busy ? Colors.deepOrange : MyTheme.accent;
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 16,
+      child: Center(
+        child: Material(
+          color: color,
+          elevation: 4,
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(busy ? Icons.smart_toy : Icons.smart_toy_outlined,
+                    color: Colors.white, size: 18),
+                const SizedBox(width: 8),
+                Text(
+                  translate(busy ? 'AI is controlling' : 'AI assistant is on'),
+                  style: const TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(width: 10),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: color,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    minimumSize: const Size(0, 28),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
+                  ),
+                  onPressed: () {
+                    bind.sessionSetAiAssistant(
+                        sessionId: widget.sessionId, on: false);
+                    setState(() => _state = 'off');
+                  },
+                  child: Text(translate('Stop AI')),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

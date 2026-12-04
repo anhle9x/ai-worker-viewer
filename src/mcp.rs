@@ -266,6 +266,7 @@ struct Grant {
     until: Instant,
     calls: u32,
     last_screenshot: Option<Instant>,
+    last_call: Option<Instant>,
 }
 
 lazy_static::lazy_static! {
@@ -297,13 +298,28 @@ pub fn set_session_enabled(session_id: &str, on: bool) {
             until: Instant::now() + ENABLE_FOR,
             calls: 0,
             last_screenshot: None,
+            last_call: None,
         },
     ));
 }
 
 pub fn is_session_enabled(session_id: &str) -> bool {
+    session_state(session_id) != "off"
+}
+
+/// For the session window's banner: "off", "on", or "busy" while the assistant made a call in
+/// the last few seconds.
+pub fn session_state(session_id: &str) -> &'static str {
     let g = GRANT.lock().unwrap();
-    matches!(g.as_ref(), Some((id, grant)) if id == session_id && Instant::now() < grant.until)
+    match g.as_ref() {
+        Some((id, grant)) if id == session_id && Instant::now() < grant.until => {
+            match grant.last_call {
+                Some(t) if t.elapsed() < Duration::from_secs(5) => "busy",
+                _ => "on",
+            }
+        }
+        _ => "off",
+    }
 }
 
 /// Called when a session window closes.
@@ -377,6 +393,7 @@ fn serve_call(req: &str) -> String {
             grant.last_screenshot = Some(Instant::now());
         }
         grant.calls += 1;
+        grant.last_call = Some(Instant::now());
         (session_id.clone(), grant.peer_id.clone())
     };
     let Some(session) = session_by_id(&session_id) else {

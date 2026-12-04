@@ -1977,8 +1977,8 @@ class RustdeskImpl {
     throw UnimplementedError("sessionTakeScreenshot");
   }
 
-  bool sessionGetAiAssistant({required UuidValue sessionId, dynamic hint}) {
-    return false;
+  String sessionGetAiAssistant({required UuidValue sessionId, dynamic hint}) {
+    return 'off';
   }
 
   Future<void> sessionSetAiAssistant(
