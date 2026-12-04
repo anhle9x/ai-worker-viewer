@@ -2570,6 +2570,14 @@ impl<T: InvokeUiSession> Remote<T> {
                     self.handler.set_platform_additions(&pi.platform_additions);
                 }
                 Some(message::Union::ScreenshotResponse(response)) => {
+                    #[cfg(all(feature = "flutter", not(any(target_os = "android", target_os = "ios"))))]
+                    if crate::mcp::take_screenshot_response(
+                        &response.sid,
+                        &response.data,
+                        &response.msg,
+                    ) {
+                        return true;
+                    }
                     crate::client::screenshot::set_screenshot(response.data);
                     self.handler
                         .handle_screenshot_resp(response.sid, response.msg);

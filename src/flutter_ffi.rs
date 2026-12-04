@@ -299,11 +299,31 @@ pub fn session_get_enable_trusted_devices(session_id: SessionID) -> SyncReturn<b
     SyncReturn(v)
 }
 
+/// AI Worker Viewer: turn the AI assistant (MCP bridge) on or off for this session.
+pub fn session_set_ai_assistant(session_id: SessionID, on: bool) {
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    crate::mcp::set_session_enabled(&session_id.to_string(), on);
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    let _ = (session_id, on);
+}
+
+pub fn session_get_ai_assistant(session_id: SessionID) -> SyncReturn<bool> {
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    return SyncReturn(crate::mcp::is_session_enabled(&session_id.to_string()));
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    {
+        let _ = session_id;
+        SyncReturn(false)
+    }
+}
+
 pub fn will_session_close_close_session(session_id: SessionID) -> SyncReturn<bool> {
     SyncReturn(sessions::would_remove_peer_by_session_id(&session_id))
 }
 
 pub fn session_close(session_id: SessionID) {
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    crate::mcp::on_session_closed(&session_id.to_string());
     if let Some(session) = sessions::remove_session_by_session_id(&session_id) {
         crate::keyboard::shortcuts::clear_session_state(&session_id);
         // `release_remote_keys` is not required for mobile platforms in common cases.

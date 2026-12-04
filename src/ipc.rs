@@ -604,6 +604,8 @@ pub enum Data {
         #[serde(default = "legacy_hot_measured")]
         hot_measured: bool,
     },
+    /// AI Worker Viewer: one forwarded MCP tool call or its reply, as JSON text (see mcp.rs).
+    Mcp(String),
 }
 
 /// The default for a `hot_measured` that is not on the wire at all; see the field's docs.

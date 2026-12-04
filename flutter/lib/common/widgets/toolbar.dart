@@ -779,6 +779,24 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
       ));
     }
   }
+  // AI Worker Viewer: let an AI client on this computer use the session (see src/mcp.rs).
+  if (isDefaultConn && isDesktop) {
+    final aiOn = bind.sessionGetAiAssistant(sessionId: sessionId);
+    v.add(TTextMenu(
+      child: Row(
+        children: [
+          Text(translate(aiOn ? 'Turn off AI assistant' : 'Turn on AI assistant')),
+          Padding(
+            padding: EdgeInsets.only(left: 12),
+            child: Icon(aiOn ? Icons.smart_toy : Icons.smart_toy_outlined,
+                color: MyTheme.accent),
+          ),
+        ],
+      ),
+      onPressed: () =>
+          bind.sessionSetAiAssistant(sessionId: sessionId, on: !aiOn),
+    ));
+  }
   // fingerprint
   if (!(isDesktop || isWebDesktop)) {
     v.add(TTextMenu(

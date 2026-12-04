@@ -655,6 +655,8 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("save-settings-tip", "Lưu cài đặt"),
         ("dont-show-again-tip", "Đừng hiện lại"),
         ("Take screenshot", "Chụp màn hình"),
+        ("Turn on AI assistant", "Bật trợ lý AI"),
+        ("Turn off AI assistant", "Tắt trợ lý AI"),
         ("Taking screenshot", "Đang chụp màn hình..."),
         ("screenshot-merged-screen-not-supported-tip", "Không hỗ trợ chụp gộp nhiều màn hình."),
         ("screenshot-action-tip", "Hành động chụp màn hình"),

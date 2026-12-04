@@ -182,6 +182,13 @@ pub fn core_main() -> Option<CoreMainAction> {
     }
     hbb_common::init_log(false, &log_name);
 
+    // AI Worker Viewer: MCP stdio bridge for an AI client on the admin's computer.
+    #[cfg(all(feature = "flutter", not(any(target_os = "android", target_os = "ios"))))]
+    if args.len() > 0 && args[0] == "--mcp" {
+        crate::mcp::run_stdio_bridge();
+        return None;
+    }
+
     // linux uni (url) go here.
     #[cfg(all(target_os = "linux", feature = "flutter"))]
     if args.len() > 0 && args[0].starts_with(&crate::get_uri_prefix()) {
@@ -217,6 +224,8 @@ pub fn core_main() -> Option<CoreMainAction> {
             hbb_common::config::PeerConfig::preload_peers();
         }
         std::thread::spawn(move || crate::start_server(false, no_server));
+        #[cfg(all(feature = "flutter", not(any(target_os = "android", target_os = "ios"))))]
+        std::thread::spawn(crate::mcp::start_server);
     } else {
         #[cfg(any(target_os = "linux", target_os = "macos"))]
         // Root CLI management commands must talk to the user `--server` main IPC.
