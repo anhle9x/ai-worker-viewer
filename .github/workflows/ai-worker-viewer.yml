@@ -314,6 +314,10 @@ jobs:
         run: |
           APP=./flutter/build/macos/Build/Products/Release/${{ env.APP_NAME }}.app
           test -d "$APP"
+          # Re-sign the whole bundle ad-hoc: FlutterMacOS.framework keeps Flutter's Team ID otherwise,
+          # and dyld refuses to load it into the ad-hoc-signed app ("different Team IDs").
+          codesign --force --deep -s - "$APP"
+          codesign --verify --deep --strict "$APP"
           CREATE_DMG="$(readlink -f "$(command -v create-dmg)")"
           sed -i -e 's/MAXIMUM_UNMOUNTING_ATTEMPTS=3/MAXIMUM_UNMOUNTING_ATTEMPTS=7/' "$CREATE_DMG"
           mkdir -p Output

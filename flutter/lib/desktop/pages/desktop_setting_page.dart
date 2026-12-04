@@ -2562,6 +2562,8 @@ class __PrinterState extends State<_Printer> {
   }
 }
 
+const _kSourceUrl = 'https://github.com/anhle9x/ai-worker-viewer';
+
 class _About extends StatefulWidget {
   const _About({Key? key}) : super(key: key);
 
@@ -2617,47 +2619,35 @@ class _AboutState extends State<_About> {
                       .marginSymmetric(vertical: 4.0)),
               InkWell(
                   onTap: () {
-                    launchUrlString('https://rustdesk.com/privacy.html');
+                    launchUrlString(_kSourceUrl);
                   },
                   child: Text(
-                    translate('Privacy Statement'),
+                    translate('Source code'),
                     style: linkStyle,
                   ).marginSymmetric(vertical: 4.0)),
+              // AGPL-3.0 section 5(d): the copyright, license and no-warranty notice stay one
+              // click away ("Open source licenses"), like the legal-notices page of most apps.
               InkWell(
-                  onTap: () {
-                    launchUrlString('https://rustdesk.com');
-                  },
+                  onTap: () => showDialog(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: Text(translate('Open source licenses')),
+                          content: SelectableText(
+                              '${translate('ai-worker-viewer-license-tip')}'
+                              '${license.isEmpty ? '' : '\n\n$license'}'),
+                          actions: [
+                            TextButton(
+                                onPressed: () => Navigator.of(ctx).pop(),
+                                child: Text(translate('OK'))),
+                          ],
+                        ),
+                      ),
                   child: Text(
-                    translate('Website'),
+                    translate('Open source licenses'),
                     style: linkStyle,
                   ).marginSymmetric(vertical: 4.0)),
-              Container(
-                decoration: const BoxDecoration(color: Color(0xFF2c8cff)),
-                padding:
-                    const EdgeInsets.symmetric(vertical: 24, horizontal: 8),
-                child: SelectionArea(
-                    child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Copyright © ${DateTime.now().toString().substring(0, 4)} Purslane Tech Pte. Ltd.\n$license',
-                            style: const TextStyle(color: Colors.white),
-                          ),
-                          Text(
-                            translate('Slogan_tip'),
-                            style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white),
-                          )
-                        ],
-                      ),
-                    ),
-                  ],
-                )),
-              ).marginSymmetric(vertical: 4.0)
+              Text('© ${DateTime.now().toString().substring(0, 4)} AI Worker')
+                  .marginSymmetric(vertical: 8.0),
             ],
           ).marginOnly(left: _kContentHMargin)
         ]),

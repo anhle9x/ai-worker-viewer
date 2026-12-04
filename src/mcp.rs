@@ -281,9 +281,10 @@ lazy_static::lazy_static! {
 pub fn set_session_enabled(session_id: &str, on: bool) {
     let mut g = GRANT.lock().unwrap();
     if !on {
-        if g.as_ref().map(|(id, _)| id == session_id).unwrap_or(false) {
+        if let Some((_, grant)) = g.as_ref().filter(|(id, _)| id == session_id) {
+            let peer_id = grant.peer_id.clone();
             *g = None;
-            log_action("", "assistant_off", json!({}));
+            log_action(&peer_id, "assistant_off", json!({}));
         }
         return;
     }
@@ -371,16 +372,43 @@ fn serve_call(req: &str) -> String {
         Err(e) => return reply_err(e),
     };
 
-    // Find the granted session and charge the call against its limits.
-    let (session_id, peer_id) = {
+    // Find the granted session first, and check the request against it before charging any limit,
+    // so a call that cannot succeed (wrong display number) does not use up the screenshot slot.
+    let session_id = {
         let mut g = GRANT.lock().unwrap();
-        let Some((session_id, grant)) = g.as_mut() else {
+        let Some((session_id, grant)) = g.as_ref() else {
             return reply_err(ERR_NOT_ENABLED);
         };
         if Instant::now() >= grant.until {
             *g = None;
             return reply_err(ERR_NOT_ENABLED);
         }
+        session_id.clone()
+    };
+    let Some(session) = session_by_id(&session_id) else {
+        on_session_closed(&session_id);
+        return reply_err(ERR_NOT_RUNNING);
+    };
+    let peer_info = session.lc.read().unwrap().peer_info.clone();
+    let Some(pi) = peer_info else {
+        return reply_err("The remote session is not connected yet.");
+    };
+    if let CheckedCall::Screenshot(display) = &call {
+        if *display as usize >= pi.displays.len() {
+            return reply_err(format!(
+                "There are {} displays; use 0 to {}.",
+                pi.displays.len(),
+                pi.displays.len().saturating_sub(1)
+            ));
+        }
+    }
+
+    // Charge the call against the limits of the grant, if it is still the same session.
+    let peer_id = {
+        let mut g = GRANT.lock().unwrap();
+        let Some((_, grant)) = g.as_mut().filter(|(id, _)| *id == session_id) else {
+            return reply_err(ERR_NOT_ENABLED);
+        };
         if grant.calls >= MAX_CALLS_PER_ENABLE {
             return reply_err("The call limit for this session is used up. Ask the admin to turn the assistant off and on again.");
         }
@@ -394,15 +422,7 @@ fn serve_call(req: &str) -> String {
         }
         grant.calls += 1;
         grant.last_call = Some(Instant::now());
-        (session_id.clone(), grant.peer_id.clone())
-    };
-    let Some(session) = session_by_id(&session_id) else {
-        on_session_closed(&session_id);
-        return reply_err(ERR_NOT_RUNNING);
-    };
-    let peer_info = session.lc.read().unwrap().peer_info.clone();
-    let Some(pi) = peer_info else {
-        return reply_err("The remote session is not connected yet.");
+        grant.peer_id.clone()
     };
 
     match call {
@@ -420,13 +440,6 @@ fn serve_call(req: &str) -> String {
             )
         }
         CheckedCall::Screenshot(display) => {
-            if display as usize >= pi.displays.len() {
-                return reply_err(format!(
-                    "There are {} displays; use 0 to {}.",
-                    pi.displays.len(),
-                    pi.displays.len().saturating_sub(1)
-                ));
-            }
             let sid = {
                 let mut n = NEXT_SID.lock().unwrap();
                 *n += 1;

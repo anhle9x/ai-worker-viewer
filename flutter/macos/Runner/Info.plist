@@ -29,7 +29,7 @@
 			<string>io.github.anhle9x.aiworkerviewer</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>rustdesk</string>
+				<string>aiworkerviewer</string>
 			</array>
 		</dict>
 	</array>
