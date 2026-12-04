@@ -577,8 +577,9 @@ class MyTheme {
     ],
   );
 
+  // AI Worker Viewer: one look, the AI Worker dark palette; the theme cannot be changed.
   static ThemeMode getThemeModePreference() {
-    return themeModeFromString(bind.mainGetLocalOption(key: kCommConfKeyTheme));
+    return ThemeMode.dark;
   }
 
   static Future<void> changeDarkMode(ThemeMode mode) async {
