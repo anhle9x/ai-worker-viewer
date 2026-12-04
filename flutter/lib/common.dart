@@ -3062,8 +3062,15 @@ int versionCmp(String v1, String v2) {
   return bind.versionToNumber(v: v1) - bind.versionToNumber(v: v2);
 }
 
-String getWindowName({WindowType? overrideType}) {
+/// The app name as people should read it. APP_NAME stays spaceless ("AIWorkerViewer") because
+/// Windows service and taskkill commands use it unquoted.
+String get displayAppName {
   final name = bind.mainGetAppNameSync();
+  return name == 'AIWorkerViewer' ? 'AI Worker Viewer' : name;
+}
+
+String getWindowName({WindowType? overrideType}) {
+  final name = displayAppName;
   switch (overrideType ?? kWindowType) {
     case WindowType.Main:
       return name;

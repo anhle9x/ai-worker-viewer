@@ -662,7 +662,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                                   ])
                             ]
                           : <Widget>[]) +
-                      (help != null
+                      // AI Worker Viewer: upstream help links go to rustdesk.com; hide those.
+                      (help != null && link != null && !link.contains('rustdesk.com')
                           ? <Widget>[
                               Center(
                                   child: InkWell(
