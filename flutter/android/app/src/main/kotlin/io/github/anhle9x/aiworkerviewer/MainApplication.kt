@@ -1,4 +1,4 @@
-package com.carriez.flutter_hbb
+package io.github.anhle9x.aiworkerviewer
 
 import android.app.Application
 import android.util.Log

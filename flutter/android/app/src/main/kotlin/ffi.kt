@@ -5,7 +5,7 @@ package ffi
 import android.content.Context
 import java.nio.ByteBuffer
 
-import com.carriez.flutter_hbb.RdClipboardManager
+import io.github.anhle9x.aiworkerviewer.RdClipboardManager
 
 object FFI {
     init {
