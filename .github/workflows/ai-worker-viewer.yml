@@ -1,10 +1,19 @@
-# AI Worker Viewer: build the Windows x64 installer (portable exe + msi) of this fork.
+# AI Worker Viewer: build the Windows x64 installer (portable exe + msi) and the macOS arm64 dmg of this fork.
 # Trimmed from flutter-build.yml (build-for-windows-flutter, x86_64 only), without signing,
 # tests or update metadata. Run it by hand, or push a tag "viewer-<version>" to publish a release.
-name: AI Worker Viewer (Windows x64)
+name: AI Worker Viewer
 
 on:
   workflow_dispatch:
+    inputs:
+      windows:
+        description: "Build Windows x64"
+        type: boolean
+        default: true
+      macos:
+        description: "Build macOS arm64"
+        type: boolean
+        default: true
   push:
     tags:
       - "viewer-*"
@@ -15,6 +24,8 @@ env:
   FLUTTER_VERSION: "3.24.5"
   VCPKG_BINARY_SOURCES: "clear;x-gha,readwrite"
   VCPKG_COMMIT_ID: "9e593bb18ea69cc5095e012465dcd675a822ed0d"
+  MAC_RUST_VERSION: "1.81"
+  FLUTTER_MACOS_ARM_VERSION: "3.44.9"
   VERSION: "1.5.3"
   APP_NAME: "AIWorkerViewer"
   OUT_NAME: "ai-worker-viewer"
@@ -24,6 +35,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
 
   build-RustDeskTempTopMostWindow:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.windows }}
     uses: ./.github/workflows/third-party-RustDeskTempTopMostWindow.yml
     with:
       upload-artifact: true
@@ -33,6 +45,7 @@ jobs:
       target_version: Windows10
 
   build-windows-x64:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.windows }}
     needs: [build-RustDeskTempTopMostWindow, generate-bridge]
     runs-on: windows-2022
     permissions:
@@ -183,3 +196,124 @@ jobs:
             ./Output/*.exe
             ./Output/*.msi
             ./Output/SHA256SUMS
+
+  # Apple silicon only, unsigned: trimmed from build-for-macOS in flutter-build.yml.
+  build-macos-arm64:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.macos }}
+    needs: [generate-bridge]
+    runs-on: macos-15
+    permissions:
+      contents: write
+    env:
+      MIN_MACOS_VERSION: "12.3"
+    steps:
+      - name: Export GitHub Actions cache environment variables
+        uses: actions/github-script@d7906e4ad0b1822421a7e6a35d5ca353c962f410 # v6
+        with:
+          script: |
+            core.exportVariable('ACTIONS_CACHE_URL', process.env.ACTIONS_CACHE_URL || '');
+            core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN || '');
+
+      - name: Checkout source code
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          submodules: recursive
+
+      - name: Install build runtime
+        run: |
+          brew install llvm create-dmg
+          command -v pkg-config >/dev/null || brew install pkg-config
+
+      - name: Install NASM
+        run: |
+          wget https://www.nasm.us/pub/nasm/releasebuilds/2.16.03/macosx/nasm-2.16.03-macosx.zip
+          unzip nasm-2.16.03-macosx.zip
+          sudo cp nasm-2.16.03/nasm /usr/local/bin/nasm
+
+      - name: Install flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          channel: "stable"
+          flutter-version: ${{ env.FLUTTER_MACOS_ARM_VERSION }}
+
+      - name: Keep CocoaPods for Flutter 3.44
+        run: flutter config --no-enable-swift-package-manager
+
+      - name: Workaround for flutter issue
+        shell: bash
+        run: |
+          cd "$(dirname "$(which flutter)")"
+          sed -i -e 's/_setFramesEnabledState(false);/\/\/_setFramesEnabledState(false);/g' ../packages/flutter/lib/src/scheduler/binding.dart
+
+      - name: Patch sources for Flutter 3.44
+        shell: bash
+        run: |
+          brew install gnu-sed
+          export PATH="$(brew --prefix gnu-sed)/libexec/gnubin:$PATH"
+          bash .github/patches/apply_flutter_3.44_source_patches.sh
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
+        with:
+          toolchain: ${{ env.MAC_RUST_VERSION }}
+          targets: aarch64-apple-darwin
+          components: "rustfmt"
+
+      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
+        with:
+          prefix-key: macos-15
+
+      - name: Restore bridge files
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: bridge-artifact-flutter-3.44
+          path: ./
+
+      - name: Setup vcpkg with Github Actions binary cache
+        uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2 # v11
+        with:
+          vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
+          doNotCache: false
+
+      - name: Install vcpkg dependencies
+        run: |
+          if ! $VCPKG_ROOT/vcpkg install --x-install-root="$VCPKG_ROOT/installed"; then
+            find "${VCPKG_ROOT}/" -name "*.log" | while read -r _1; do echo "$_1:"; cat "$_1"; done
+            exit 1
+          fi
+
+      - name: Build
+        run: |
+          sed -i -e "s/MACOSX_DEPLOYMENT_TARGET\=[0-9]*.[0-9]*/MACOSX_DEPLOYMENT_TARGET=${MIN_MACOS_VERSION}/" build.py
+          sed -i -e "s/platform :osx, '.*'/platform :osx, '${MIN_MACOS_VERSION}'/" flutter/macos/Podfile
+          sed -i -e "s/osx_minimum_system_version = \"[0-9]*.[0-9]*\"/osx_minimum_system_version = \"${MIN_MACOS_VERSION}\"/" Cargo.toml
+          sed -i -e "s/MACOSX_DEPLOYMENT_TARGET = [0-9]*.[0-9]*;/MACOSX_DEPLOYMENT_TARGET = ${MIN_MACOS_VERSION};/" flutter/macos/Runner.xcodeproj/project.pbxproj
+          export MACOSX_DEPLOYMENT_TARGET=${MIN_MACOS_VERSION}
+          ./build.py --flutter --hwcodec --unix-file-copy-paste --screencapturekit
+
+      - name: Create unsigned dmg
+        run: |
+          APP=./flutter/build/macos/Build/Products/Release/${{ env.APP_NAME }}.app
+          test -d "$APP"
+          CREATE_DMG="$(readlink -f "$(command -v create-dmg)")"
+          sed -i -e 's/MAXIMUM_UNMOUNTING_ATTEMPTS=3/MAXIMUM_UNMOUNTING_ATTEMPTS=7/' "$CREATE_DMG"
+          mkdir -p Output
+          create-dmg --icon "${{ env.APP_NAME }}.app" 200 190 --hide-extension "${{ env.APP_NAME }}.app" --window-size 800 400 --app-drop-link 600 185 Output/${{ env.OUT_NAME }}-${{ env.VERSION }}-aarch64.dmg "$APP"
+          cd Output && shasum -a 256 *.dmg > SHA256SUMS-macos && cat SHA256SUMS-macos
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ai-worker-viewer-macos-aarch64
+          path: ./Output
+          if-no-files-found: error
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/viewer-')
+        uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844 # v1
+        with:
+          prerelease: true
+          tag_name: ${{ github.ref_name }}
+          files: |
+            ./Output/*.dmg
+            ./Output/SHA256SUMS-macos
