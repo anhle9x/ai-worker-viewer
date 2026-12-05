@@ -1531,9 +1531,13 @@ pub fn copy_exe_cmd(src_exe: &str, exe: &str, path: &str) -> ResultType<String> 
         "
         {main_exe}
         copy /Y \"{ORIGIN_PROCESS_EXE}\" \"{path}\\{broker_exe}\"
+        if exist \"{path}\\{old_core_dll}\" del /F /Q \"{path}\\{old_core_dll}\"
         ",
         ORIGIN_PROCESS_EXE = win_topmost_window::ORIGIN_PROCESS_EXE,
         broker_exe = win_topmost_window::INJECTED_PROCESS_EXE,
+        // The core library used to ship as librustdesk.dll; XCOPY over an older
+        // install leaves it behind next to the renamed aiworkerviewer.dll.
+        old_core_dll = "librustdesk.dll",
     ))
 }
 
