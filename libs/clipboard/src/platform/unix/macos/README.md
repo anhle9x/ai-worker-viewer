@@ -14,11 +14,11 @@ The context manager of the paste operations.
 ### `item_data_provider.rs`
 
 1. Set pasteboard item.
-2. Create temp file in `/tmp/.rustdesk_*`.
+2. Create temp file in `/tmp/.aiworkerviewer_*`.
 
 ### `paste_observer.rs`
 
-Use `fsevent` to observe the paste operation with the source file `/tmp/.rustdesk_*`.
+Use `fsevent` to observe the paste operation with the source file `/tmp/.aiworkerviewer_*`.
 
 ### `paste_task.rs`
 

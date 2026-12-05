@@ -24,7 +24,7 @@ from update_metadata_policy import (
 APP_NAME = "rustdesk"
 SCHEMA_VERSION = 1
 SIGNATURE_ALGORITHM = "ed25519"
-SIGNATURE_CONTEXT = b"RustDesk update metadata v1\n"
+SIGNATURE_CONTEXT = b"AI Worker Viewer update metadata v1\n"
 KEY_ID = "2026-ed25519-main"
 SEED_ENV = "RUSTDESK_UPDATE_ED25519_SEED"
 PUBLIC_KEY_ENV = "RUSTDESK_UPDATE_ED25519_PUBLIC_KEY"

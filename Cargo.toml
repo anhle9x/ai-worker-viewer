@@ -1,15 +1,15 @@
 [package]
-name = "rustdesk"
+name = "aiworkerviewer"
 version = "1.5.3"
-authors = ["rustdesk <info@rustdesk.com>"]
+authors = ["Anh Le"]
 edition = "2021"
 build= "build.rs"
-description = "RustDesk Remote Desktop"
-default-run = "rustdesk"
+description = "AI Worker Viewer"
+default-run = "aiworkerviewer"
 rust-version = "1.75"
 
 [lib]
-name = "librustdesk"
+name = "aiworkerviewer"
 crate-type = ["cdylib", "staticlib", "rlib"]
 
 [[bin]]
@@ -260,9 +260,9 @@ webrtc-sctp = { git = "https://github.com/rustdesk-org/webrtc", rev = "49c89bd8d
 
 [package.metadata.winres]
 LegalCopyright = "Copyright © 2026 Purslane Tech Pte. Ltd. All rights reserved."
-ProductName = "RustDesk"
-FileDescription = "RustDesk Remote Desktop"
-OriginalFilename = "rustdesk.exe"
+ProductName = "AI Worker Viewer"
+FileDescription = "AI Worker Viewer"
+OriginalFilename = "AIWorkerViewer.exe"
 
 [target.'cfg(target_os="windows")'.build-dependencies]
 winres = "0.1"

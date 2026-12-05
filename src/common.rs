@@ -51,7 +51,7 @@ pub enum GrabState {
 pub type NotifyMessageBox = fn(String, String, String, String) -> dyn Future<Output = ()>;
 
 // the executable name of the portable version
-pub const PORTABLE_APPNAME_RUNTIME_ENV_KEY: &str = "RUSTDESK_APPNAME";
+pub const PORTABLE_APPNAME_RUNTIME_ENV_KEY: &str = "AIWORKERVIEWER_APPNAME";
 
 pub const PLATFORM_WINDOWS: &str = "Windows";
 pub const PLATFORM_LINUX: &str = "Linux";
@@ -1097,10 +1097,10 @@ pub(crate) fn release_id_from_update_url(update_url: &str) -> ResultType<String>
     };
     let segments = segments.collect::<Vec<_>>();
     let release_id = match segments.as_slice() {
-        ["rustdesk", "rustdesk", "releases", "tag", release_id] => *release_id,
-        ["rustdesk", "rustdesk", "releases", "tag", release_id, ""] => *release_id,
+        ["anhle9x", "ai-worker-viewer", "releases", "tag", release_id] => *release_id,
+        ["anhle9x", "ai-worker-viewer", "releases", "tag", release_id, ""] => *release_id,
         _ => bail!(
-            "Update URL is not a RustDesk release tag URL: {}",
+            "Update URL is not a release tag URL: {}",
             update_url
         ),
     };
@@ -1173,12 +1173,16 @@ fn process_software_update_check_response(bytes: Bytes) -> ResultType<()> {
     Ok(())
 }
 
-// No need to check `danger_accept_invalid_cert` for now.
-// Because the url is always `https://api.rustdesk.com/version/latest`.
+// No need to check `danger_accept_invalid_cert` for now: there is no version-check URL.
 #[tokio::main(flavor = "current_thread")]
 pub async fn do_check_software_update() -> hbb_common::ResultType<()> {
     let (request, url) =
         hbb_common::version_check_request(hbb_common::VER_TYPE_RUSTDESK_CLIENT.to_string());
+    if url.is_empty() {
+        // AI Worker Viewer updates come with the AI Worker installer, not from a version API.
+        clear_software_update_url();
+        bail!("software update check is not available");
+    }
     let proxy_conf = Config::get_socks();
     let tls_url = get_url_for_tls(&url, &proxy_conf);
     let tls_type = get_cached_tls_type(tls_url);
@@ -1229,7 +1233,8 @@ pub fn get_app_name() -> String {
 
 #[inline]
 pub fn is_rustdesk() -> bool {
-    hbb_common::config::APP_NAME.read().unwrap().eq("RustDesk")
+    // AI Worker Viewer is always a custom client.
+    false
 }
 
 #[inline]
@@ -1308,7 +1313,7 @@ fn get_api_server_(api: String, custom: String) -> String {
             return format!("http://{}", s);
         }
     }
-    "https://admin.rustdesk.com".to_owned()
+    "".to_owned()
 }
 
 #[inline]
@@ -1320,8 +1325,9 @@ pub fn is_public(url: &str) -> bool {
     let Some(host) = parsed.as_ref().and_then(url::Url::host_str) else {
         return false;
     };
-    let host = host.strip_suffix('.').unwrap_or(host);
-    host == "rustdesk.com" || host.ends_with(".rustdesk.com")
+    // AI Worker Viewer never talks to a public server: every server is self-hosted.
+    let _ = host;
+    false
 }
 
 pub fn get_tcp_punch_enabled() -> bool {
@@ -2714,7 +2720,7 @@ pub fn get_builtin_option(key: &str) -> String {
 
 #[inline]
 pub fn is_custom_client() -> bool {
-    get_app_name() != "RustDesk"
+    true
 }
 
 pub fn verify_login(_raw: &str, _id: &str) -> bool {
@@ -3127,7 +3133,7 @@ mod tests {
 
     #[test]
     fn parses_stable_rustdesk_release_url() {
-        let update_url = "https://github.com/rustdesk/rustdesk/releases/tag/v1.4.6";
+        let update_url = "https://github.com/anhle9x/ai-worker-viewer/releases/tag/v1.4.6";
 
         assert_eq!(release_id_from_update_url(update_url).unwrap(), "v1.4.6");
         assert_eq!(display_version_from_release_id("v1.4.6").unwrap(), "1.4.6");
@@ -3147,12 +3153,12 @@ mod tests {
             "https://example.com/rustdesk/rustdesk/releases/tag/v1.4.6",
             "https://github.com/other/rustdesk/releases/tag/v1.4.6",
             "https://github.com/rustdesk/other/releases/tag/v1.4.6",
-            "https://github.com/rustdesk/rustdesk/releases/download/v1.4.6/rustdesk.exe",
-            "https://github.com/rustdesk/rustdesk/releases/tag/v1.4.6?x=1",
-            "https://github.com/rustdesk/rustdesk/releases/tag/v1.4.6#asset",
-            "https://github.com/rustdesk/rustdesk/releases/tag/v1.4.6/extra",
-            "https://github.com/rustdesk/rustdesk/releases/tag/v1%2F4%2F6",
-            "https://github.com/rustdesk/rustdesk/releases/tag/%2e%2e",
+            "https://github.com/anhle9x/ai-worker-viewer/releases/download/v1.4.6/rustdesk.exe",
+            "https://github.com/anhle9x/ai-worker-viewer/releases/tag/v1.4.6?x=1",
+            "https://github.com/anhle9x/ai-worker-viewer/releases/tag/v1.4.6#asset",
+            "https://github.com/anhle9x/ai-worker-viewer/releases/tag/v1.4.6/extra",
+            "https://github.com/anhle9x/ai-worker-viewer/releases/tag/v1%2F4%2F6",
+            "https://github.com/anhle9x/ai-worker-viewer/releases/tag/%2e%2e",
         ] {
             assert!(release_id_from_update_url(update_url).is_err());
         }
@@ -3272,13 +3278,9 @@ mod tests {
     }
 
     #[test]
-    fn test_is_public_matches_rustdesk_root_domain() {
-        assert!(is_public("rustdesk.com/"));
-        assert!(is_public("rustdesk.com:21117"));
-        assert!(is_public("api.rustdesk.com:21117"));
-        assert!(!is_public("hello-rustdesk.com"));
-        assert!(!is_public("api.rustdesk.com.evil.test"));
-        assert!(!is_public("https://rustdesk.com@evil.test"));
+    fn test_is_public_is_always_false() {
+        assert!(!is_public("example.com/"));
+        assert!(!is_public("api.example.com:21117"));
     }
 
     #[test]

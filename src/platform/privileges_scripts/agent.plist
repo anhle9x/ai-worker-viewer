@@ -3,10 +3,10 @@
 <plist version="1.0">
     <dict>
         <key>Label</key>
-        <string>io.github.anhle9x.RustDesk_server</string>
+        <string>io.github.anhle9x.@App@_server</string>
 
 	<key>AssociatedBundleIdentifiers</key>
-	<string>io.github.anhle9x.rustdesk</string>
+	<string>@BUNDLE_ID@</string>
     
         <key>LimitLoadToSessionType</key>
         <array>
@@ -26,11 +26,11 @@
         <true />
         <key>ProgramArguments</key>
         <array>
-            <string>/Applications/RustDesk.app/Contents/MacOS/RustDesk</string>
+            <string>/Applications/@App@.app/Contents/MacOS/@App@</string>
             <string>--server</string>
         </array>
         <key>WorkingDirectory</key>
-        <string>/Applications/RustDesk.app/Contents/MacOS/</string>
+        <string>/Applications/@App@.app/Contents/MacOS/</string>
         <key>ProcessType</key>
         <string>Interactive</string>
     </dict>

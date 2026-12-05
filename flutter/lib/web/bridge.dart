@@ -92,7 +92,7 @@ class CursorShape {
   });
 }
 
-class RustdeskImpl {
+class AiworkerviewerImpl {
   // The core answers through the callback, before callMethod returns.
   Future<CursorShape?> sessionGetCursorShape(
       {required UuidValue sessionId, required String id, dynamic hint}) {
@@ -1710,7 +1710,7 @@ class RustdeskImpl {
 
   bool isCustomClient({dynamic hint}) {
     // is_custom_client() checks if app name is not "RustDesk"
-    return mainGetAppNameSync(hint: hint) != "RustDesk";
+    return true;
   }
 
   bool isDisableSettings({dynamic hint}) {

@@ -7074,7 +7074,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "rustdesk"
+name = "aiworkerviewer"
 version = "1.5.3"
 dependencies = [
  "android-wakelock",

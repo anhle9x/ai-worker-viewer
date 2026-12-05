@@ -103,10 +103,10 @@ endif()
 # flutter_rust_bridge
 set(RUSTDESK_LIB_BUILD_TYPE $<IF:$<CONFIG:Debug>,debug,release>)
 message(STATUS "rustdesk lib build type: ${RUSTDESK_LIB_BUILD_TYPE}")
-# cargo still builds librustdesk.dll (crate name); the bundle ships it as aiworkerviewer.dll.
-set(RUSTDESK_LIB "../../target/${RUSTDESK_LIB_BUILD_TYPE}/librustdesk.dll")
+# cargo builds aiworkerviewer.dll (the [lib] crate name in Cargo.toml).
+set(RUSTDESK_LIB "../../target/${RUSTDESK_LIB_BUILD_TYPE}/aiworkerviewer.dll")
 install(FILES "${RUSTDESK_LIB}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
-COMPONENT Runtime RENAME aiworkerviewer.dll)
+COMPONENT Runtime)
 
 # Fully re-copy the assets directory on each build to avoid having stale files
 # from a previous install.

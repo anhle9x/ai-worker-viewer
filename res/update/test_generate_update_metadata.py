@@ -11,7 +11,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ed25519
 
 SCRIPT = Path(__file__).with_name("generate_update_metadata.py")
-OFFICIAL_RELEASE_BASE_URL = "https://github.com/rustdesk/rustdesk/releases/download"
+OFFICIAL_RELEASE_BASE_URL = "https://github.com/anhle9x/ai-worker-viewer/releases/download"
 
 
 class GenerateUpdateMetadataTest(unittest.TestCase):
@@ -65,8 +65,8 @@ class GenerateUpdateMetadataTest(unittest.TestCase):
         release_base_url=OFFICIAL_RELEASE_BASE_URL,
         seed=None,
     ):
-        metadata = self.root / "rustdesk-update.json"
-        signature = self.root / "rustdesk-update.json.sig"
+        metadata = self.root / "aiworkerviewer-update.json"
+        signature = self.root / "aiworkerviewer-update.json.sig"
         args = ["sign"]
         for platform, arch, file_format, path in artifacts:
             args.extend(["--artifact", platform, arch, file_format, str(path)])
