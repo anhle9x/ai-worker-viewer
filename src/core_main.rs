@@ -185,6 +185,11 @@ pub fn core_main() -> Option<CoreMainAction> {
     // AI Worker Viewer: MCP stdio bridge for an AI client on the admin's computer.
     #[cfg(all(feature = "flutter", not(any(target_os = "android", target_os = "ios"))))]
     if args.len() > 0 && args[0] == "--mcp" {
+        // only the admin's copy offers the MCP bridge; a staff computer is only ever controlled
+        if !crate::ai_worker_role::is_admin() {
+            eprintln!("AI Worker Viewer: MCP is only available on an admin computer");
+            std::process::exit(2);
+        }
         crate::mcp::run_stdio_bridge();
         return None;
     }
@@ -225,7 +230,9 @@ pub fn core_main() -> Option<CoreMainAction> {
         }
         std::thread::spawn(move || crate::start_server(false, no_server));
         #[cfg(all(feature = "flutter", not(any(target_os = "android", target_os = "ios"))))]
-        std::thread::spawn(crate::mcp::start_server);
+        if crate::ai_worker_role::is_admin() {
+            std::thread::spawn(crate::mcp::start_server);
+        }
     } else {
         #[cfg(any(target_os = "linux", target_os = "macos"))]
         // Root CLI management commands must talk to the user `--server` main IPC.

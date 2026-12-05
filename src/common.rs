@@ -2513,6 +2513,7 @@ pub fn load_custom_client() {
         .write()
         .unwrap()
         .insert("disable-account".to_owned(), "Y".to_owned());
+    crate::ai_worker_role::apply();
     #[cfg(debug_assertions)]
     if let Ok(data) = std::fs::read_to_string("./custom.txt") {
         read_custom_client(data.trim());

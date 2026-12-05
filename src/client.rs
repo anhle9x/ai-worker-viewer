@@ -433,7 +433,11 @@ impl Client {
         (i32, String),
         bool,
     )> {
-        if config::is_incoming_only() && !is_switch_sides_back(conn_type, &interface).await {
+        // AI Worker Viewer: a staff computer never connects out, not even to switch sides.
+        if config::is_incoming_only()
+            && (crate::ai_worker_role::is_staff()
+                || !is_switch_sides_back(conn_type, &interface).await)
+        {
             bail!("Incoming only mode");
         }
         // to-do: remember the port for each peer, so that we can retry easier

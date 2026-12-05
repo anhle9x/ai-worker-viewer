@@ -1389,6 +1389,12 @@ pub fn get_install_options() -> String {
 }
 
 pub fn get_silent_install_options(printer_override: Option<bool>) -> &'static str {
+    // AI Worker Viewer is part of AI Worker: its installer runs this silent install, and the
+    // Viewer gets no desktop or Start menu shortcut of its own (it is opened from AI Worker).
+    // AI Worker Viewer là một phần của AI Worker: không tạo lối tắt riêng trên màn hình hay menu Start.
+    let _ = printer_override;
+    return "";
+    #[allow(unreachable_code)]
     if !is_win_10_or_greater() {
         return "desktopicon startmenu";
     }
@@ -1793,6 +1799,7 @@ reg add {subkey} /f /v VersionBuild /t REG_DWORD /d {version_build}
 reg add {subkey} /f /v UninstallString /t REG_SZ /d \"\\\"{nested_exe}\\\" --uninstall\"
 reg add {subkey} /f /v EstimatedSize /t REG_DWORD /d {size}
 reg add {subkey} /f /v WindowsInstaller /t REG_DWORD /d 0
+reg add {subkey} /f /v SystemComponent /t REG_DWORD /d 1
 {mk_shortcut_commands}
 {uninstall_shortcut_commands}
 {tray_shortcuts}
