@@ -7,8 +7,9 @@
 //! port.
 //!
 //! Phase A only reads and talks: `session_status`, `screenshot`, `send_chat`. The admin must turn
-//! the assistant on for the session first (`set_session_enabled`); it turns itself off after
-//! `ENABLE_FOR` or when the session closes. Each call is appended to `mcp-actions.jsonl` in the log
+//! the assistant on for each session first (`set_session_enabled`); it turns itself off after
+//! `ENABLE_FOR` or when the session closes. The admin may have several sessions open at once,
+//! each with the assistant on: `session_status` lists them, and the other tools take `peer_id`. Each call is appended to `mcp-actions.jsonl` in the log
 //! folder, without the image or the chat text.
 
 use crate::ipc::{self, Data};
@@ -40,6 +41,8 @@ const SCREENSHOT_SID_PREFIX: &str = "mcp-";
 const ERR_NOT_RUNNING: &str = "AI Worker Viewer is not running, or no remote session is open.";
 const ERR_NOT_ENABLED: &str =
     "The AI assistant is off for this session. Ask the admin to turn it on in the session toolbar.";
+const ERR_NONE_ENABLED: &str =
+    "The AI assistant is not on for any session. Ask the admin to turn it on in the toolbar of each session to work on.";
 
 // ------------------------------------------------------------------------------------------
 // Tool definitions and JSON-RPC handling (no I/O, unit-tested)
@@ -49,24 +52,30 @@ pub fn tool_specs() -> Value {
     json!([
         {
             "name": "session_status",
-            "description": "Show the remote session the admin has open: peer ID, peer OS, number of displays, and whether the AI assistant is on.",
+            "description": "List the remote sessions the admin has open with the AI assistant on: for each, peer ID, peer OS and number of displays. Several computers can be on at once.",
             "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false}
         },
         {
             "name": "screenshot",
-            "description": "Capture one display of the remote computer as a PNG image. At most one per second.",
+            "description": "Capture one display of a remote computer as a PNG image. At most one per second per computer. Give peer_id when more than one session is on.",
             "inputSchema": {
                 "type": "object",
-                "properties": {"display": {"type": "integer", "minimum": 0, "description": "Display index, default 0"}},
+                "properties": {
+                    "peer_id": {"type": "string", "description": "The computer's ID from session_status; optional when only one session is on"},
+                    "display": {"type": "integer", "minimum": 0, "description": "Display index, default 0"}
+                },
                 "additionalProperties": false
             }
         },
         {
             "name": "send_chat",
-            "description": "Send a chat message that the person at the remote computer sees in the session chat. Up to 500 characters.",
+            "description": "Send a chat message that the person at a remote computer sees in the session chat. Up to 500 characters. Give peer_id when more than one session is on.",
             "inputSchema": {
                 "type": "object",
-                "properties": {"text": {"type": "string", "minLength": 1, "maxLength": MAX_CHAT_CHARS}},
+                "properties": {
+                    "peer_id": {"type": "string", "description": "The computer's ID from session_status; optional when only one session is on"},
+                    "text": {"type": "string", "minLength": 1, "maxLength": MAX_CHAT_CHARS}
+                },
                 "required": ["text"],
                 "additionalProperties": false
             }
@@ -124,7 +133,7 @@ pub fn handle_line(line: &str, backend: &dyn Backend) -> Option<String> {
                 "protocolVersion": PROTOCOL_VERSION,
                 "capabilities": {"tools": {}},
                 "serverInfo": {"name": "ai-worker-viewer", "version": crate::VERSION},
-                "instructions": "Tools act on the remote session the admin has open in AI Worker Viewer. The person at that computer accepted the session; be careful, explain what you see, and ask the admin before suggesting anything risky."
+                "instructions": "Tools act on the remote sessions the admin has open in AI Worker Viewer with the assistant on; there may be several computers at once, so call session_status first and pass peer_id. The person at each computer accepted the session; be careful, explain what you see, and ask the admin before suggesting anything risky."
             }),
         )),
         "ping" => Some(rpc_result(&id, json!({}))),
@@ -152,6 +161,15 @@ pub fn handle_line(line: &str, backend: &dyn Backend) -> Option<String> {
 /// talking to the socket directly cannot skip it.
 pub fn check_args(name: &str, args: &Value) -> Result<CheckedCall, String> {
     let obj = args.as_object().ok_or("Arguments must be an object")?;
+    let peer = match obj.get("peer_id") {
+        None | Some(Value::Null) => None,
+        Some(v) => Some(
+            v.as_str()
+                .filter(|p| is_peer_id(p))
+                .ok_or("peer_id must be a computer ID from session_status")?
+                .to_owned(),
+        ),
+    };
     match name {
         "session_status" => Ok(CheckedCall::Status),
         "screenshot" => {
@@ -163,7 +181,7 @@ pub fn check_args(name: &str, args: &Value) -> Result<CheckedCall, String> {
                     .ok_or("display must be a small non-negative integer")?
                     as i32,
             };
-            Ok(CheckedCall::Screenshot(display))
+            Ok(CheckedCall::Screenshot(peer, display))
         }
         "send_chat" => {
             let text = obj
@@ -175,7 +193,7 @@ pub fn check_args(name: &str, args: &Value) -> Result<CheckedCall, String> {
             if text.chars().count() > MAX_CHAT_CHARS {
                 return Err(format!("text is longer than {MAX_CHAT_CHARS} characters"));
             }
-            Ok(CheckedCall::Chat(text.to_owned()))
+            Ok(CheckedCall::Chat(peer, text.to_owned()))
         }
         _ => Err(format!("Unknown tool: {name}")),
     }
@@ -184,8 +202,37 @@ pub fn check_args(name: &str, args: &Value) -> Result<CheckedCall, String> {
 #[derive(Debug, PartialEq)]
 pub enum CheckedCall {
     Status,
-    Screenshot(i32),
-    Chat(String),
+    /// target computer (None: the only session that is on), display
+    Screenshot(Option<String>, i32),
+    /// target computer (None: the only session that is on), text
+    Chat(Option<String>, String),
+}
+
+/// A computer ID as the Viewer shows it.
+fn is_peer_id(p: &str) -> bool {
+    (6..=16).contains(&p.len())
+        && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+}
+
+/// Pick the session a call is for, among those with the assistant on (session id, peer id).
+/// Pure, so it is unit-tested.
+fn pick_session(on: &[(String, String)], peer: Option<&str>) -> Result<String, String> {
+    if on.is_empty() {
+        return Err(ERR_NONE_ENABLED.to_owned());
+    }
+    let ids = || on.iter().map(|(_, p)| p.as_str()).collect::<Vec<_>>().join(", ");
+    match peer {
+        Some(p) => on
+            .iter()
+            .find(|(_, q)| q == p)
+            .map(|(s, _)| s.clone())
+            .ok_or_else(|| format!("The assistant is not on for {p}. Sessions that are on: {}.", ids())),
+        None if on.len() == 1 => Ok(on[0].0.clone()),
+        None => Err(format!(
+            "The assistant is on for several computers: {}. Give peer_id.",
+            ids()
+        )),
+    }
 }
 
 // ------------------------------------------------------------------------------------------
@@ -270,21 +317,19 @@ struct Grant {
 }
 
 lazy_static::lazy_static! {
-    /// The session the admin turned the assistant on for: at most one at a time.
-    static ref GRANT: Mutex<Option<(String, Grant)>> = Mutex::new(None);
+    /// The sessions the admin turned the assistant on for, by session id. Several at once.
+    static ref GRANTS: Mutex<HashMap<String, Grant>> = Default::default();
     static ref PENDING_SCREENSHOTS: Mutex<HashMap<String, mpsc::Sender<Result<Vec<u8>, String>>>> =
         Default::default();
     static ref NEXT_SID: Mutex<u64> = Mutex::new(1);
 }
 
-/// Called from the session toolbar. Turning it on for one session turns it off for any other.
+/// Called from the session toolbar. Each session has its own switch; others stay as they are.
 pub fn set_session_enabled(session_id: &str, on: bool) {
-    let mut g = GRANT.lock().unwrap();
+    let mut g = GRANTS.lock().unwrap();
     if !on {
-        if let Some((_, grant)) = g.as_ref().filter(|(id, _)| id == session_id) {
-            let peer_id = grant.peer_id.clone();
-            *g = None;
-            log_action(&peer_id, "assistant_off", json!({}));
+        if let Some(grant) = g.remove(session_id) {
+            log_action(&grant.peer_id, "assistant_off", json!({}));
         }
         return;
     }
@@ -292,7 +337,7 @@ pub fn set_session_enabled(session_id: &str, on: bool) {
         .map(|s| s.lc.read().unwrap().get_id().to_owned())
         .unwrap_or_default();
     log_action(&peer_id, "assistant_on", json!({}));
-    *g = Some((
+    g.insert(
         session_id.to_owned(),
         Grant {
             peer_id,
@@ -301,7 +346,26 @@ pub fn set_session_enabled(session_id: &str, on: bool) {
             last_screenshot: None,
             last_call: None,
         },
-    ));
+    );
+}
+
+/// The sessions that are on now, as (session id, peer id); expired ones are dropped.
+fn sessions_on() -> Vec<(String, String)> {
+    let mut g = GRANTS.lock().unwrap();
+    let now = Instant::now();
+    let expired: Vec<String> = g
+        .iter()
+        .filter(|(_, gr)| now >= gr.until)
+        .map(|(s, _)| s.clone())
+        .collect();
+    for s in expired {
+        if let Some(gr) = g.remove(&s) {
+            log_action(&gr.peer_id, "assistant_expired", json!({}));
+        }
+    }
+    let mut v: Vec<_> = g.iter().map(|(s, gr)| (s.clone(), gr.peer_id.clone())).collect();
+    v.sort_by(|a, b| a.1.cmp(&b.1));
+    v
 }
 
 pub fn is_session_enabled(session_id: &str) -> bool {
@@ -311,9 +375,9 @@ pub fn is_session_enabled(session_id: &str) -> bool {
 /// For the session window's banner: "off", "on", or "busy" while the assistant made a call in
 /// the last few seconds.
 pub fn session_state(session_id: &str) -> &'static str {
-    let g = GRANT.lock().unwrap();
-    match g.as_ref() {
-        Some((id, grant)) if id == session_id && Instant::now() < grant.until => {
+    let g = GRANTS.lock().unwrap();
+    match g.get(session_id) {
+        Some(grant) if Instant::now() < grant.until => {
             match grant.last_call {
                 Some(t) if t.elapsed() < Duration::from_secs(5) => "busy",
                 _ => "on",
@@ -372,18 +436,20 @@ fn serve_call(req: &str) -> String {
         Err(e) => return reply_err(e),
     };
 
-    // Find the granted session first, and check the request against it before charging any limit,
+    if call == CheckedCall::Status {
+        return status_of_all();
+    }
+    let (peer, call) = match call {
+        CheckedCall::Screenshot(p, d) => (p, CheckedCall::Screenshot(None, d)),
+        CheckedCall::Chat(p, t) => (p, CheckedCall::Chat(None, t)),
+        CheckedCall::Status => unreachable!(),
+    };
+
+    // Find the session first, and check the request against it before charging any limit,
     // so a call that cannot succeed (wrong display number) does not use up the screenshot slot.
-    let session_id = {
-        let mut g = GRANT.lock().unwrap();
-        let Some((session_id, grant)) = g.as_ref() else {
-            return reply_err(ERR_NOT_ENABLED);
-        };
-        if Instant::now() >= grant.until {
-            *g = None;
-            return reply_err(ERR_NOT_ENABLED);
-        }
-        session_id.clone()
+    let session_id = match pick_session(&sessions_on(), peer.as_deref()) {
+        Ok(s) => s,
+        Err(e) => return reply_err(e),
     };
     let Some(session) = session_by_id(&session_id) else {
         on_session_closed(&session_id);
@@ -393,7 +459,7 @@ fn serve_call(req: &str) -> String {
     let Some(pi) = peer_info else {
         return reply_err("The remote session is not connected yet.");
     };
-    if let CheckedCall::Screenshot(display) = &call {
+    if let CheckedCall::Screenshot(_, display) = &call {
         if *display as usize >= pi.displays.len() {
             return reply_err(format!(
                 "There are {} displays; use 0 to {}.",
@@ -403,19 +469,19 @@ fn serve_call(req: &str) -> String {
         }
     }
 
-    // Charge the call against the limits of the grant, if it is still the same session.
+    // Charge the call against the limits of that session's grant, if it is still on.
     let peer_id = {
-        let mut g = GRANT.lock().unwrap();
-        let Some((_, grant)) = g.as_mut().filter(|(id, _)| *id == session_id) else {
+        let mut g = GRANTS.lock().unwrap();
+        let Some(grant) = g.get_mut(&session_id) else {
             return reply_err(ERR_NOT_ENABLED);
         };
         if grant.calls >= MAX_CALLS_PER_ENABLE {
             return reply_err("The call limit for this session is used up. Ask the admin to turn the assistant off and on again.");
         }
-        if matches!(call, CheckedCall::Screenshot(_)) {
+        if matches!(call, CheckedCall::Screenshot(..)) {
             if let Some(t) = grant.last_screenshot {
                 if t.elapsed() < SCREENSHOT_MIN_GAP {
-                    return reply_err("Too many screenshots: wait one second.");
+                    return reply_err("Too many screenshots of this computer: wait one second.");
                 }
             }
             grant.last_screenshot = Some(Instant::now());
@@ -426,20 +492,8 @@ fn serve_call(req: &str) -> String {
     };
 
     match call {
-        CheckedCall::Status => {
-            log_action(&peer_id, "session_status", json!({}));
-            reply_text(
-                json!({
-                    "peer_id": peer_id,
-                    "peer_platform": pi.platform,
-                    "displays": pi.displays.len(),
-                    "current_display": pi.current_display,
-                    "assistant_on": true,
-                })
-                .to_string(),
-            )
-        }
-        CheckedCall::Screenshot(display) => {
+        CheckedCall::Status => unreachable!(),
+        CheckedCall::Screenshot(_, display) => {
             let sid = {
                 let mut n = NEXT_SID.lock().unwrap();
                 *n += 1;
@@ -462,12 +516,42 @@ fn serve_call(req: &str) -> String {
                 ),
             }
         }
-        CheckedCall::Chat(text) => {
+        CheckedCall::Chat(_, text) => {
             log_action(&peer_id, "send_chat", json!({"chars": text.chars().count()}));
             session.send_chat(text);
             reply_text("Sent.")
         }
     }
+}
+
+/// `session_status`: every session with the assistant on. Not charged against any limit.
+fn status_of_all() -> String {
+    let on = sessions_on();
+    if on.is_empty() {
+        return reply_err(ERR_NONE_ENABLED);
+    }
+    let mut list = Vec::new();
+    for (session_id, peer_id) in on {
+        let Some(session) = session_by_id(&session_id) else {
+            on_session_closed(&session_id);
+            continue;
+        };
+        let pi = session.lc.read().unwrap().peer_info.clone();
+        log_action(&peer_id, "session_status", json!({}));
+        list.push(match pi {
+            Some(pi) => json!({
+                "peer_id": peer_id,
+                "peer_platform": pi.platform,
+                "displays": pi.displays.len(),
+                "current_display": pi.current_display,
+            }),
+            None => json!({"peer_id": peer_id, "connected": false}),
+        });
+    }
+    if list.is_empty() {
+        return reply_err(ERR_NOT_RUNNING);
+    }
+    reply_text(json!({"sessions": list}).to_string())
 }
 
 /// Start the `_mcp` IPC server in the Viewer's UI process. The socket is created user-only
@@ -576,14 +660,31 @@ mod tests {
 
     #[test]
     fn args_are_checked() {
-        assert_eq!(check_args("screenshot", &json!({})), Ok(CheckedCall::Screenshot(0)));
-        assert_eq!(check_args("screenshot", &json!({"display": 2})), Ok(CheckedCall::Screenshot(2)));
+        assert_eq!(check_args("screenshot", &json!({})), Ok(CheckedCall::Screenshot(None, 0)));
+        assert_eq!(check_args("screenshot", &json!({"display": 2})), Ok(CheckedCall::Screenshot(None, 2)));
+        assert_eq!(
+            check_args("screenshot", &json!({"peer_id": "232134514", "display": 1})),
+            Ok(CheckedCall::Screenshot(Some("232134514".into()), 1))
+        );
+        assert!(check_args("screenshot", &json!({"peer_id": "../x"})).is_err());
+        assert!(check_args("send_chat", &json!({"peer_id": 5, "text": "hi"})).is_err());
         assert!(check_args("screenshot", &json!({"display": -1})).is_err());
         assert!(check_args("screenshot", &json!({"display": "0"})).is_err());
         assert!(check_args("send_chat", &json!({"text": "  "})).is_err());
         assert!(check_args("send_chat", &json!({"text": "x".repeat(501)})).is_err());
-        assert_eq!(check_args("send_chat", &json!({"text": " hi "})), Ok(CheckedCall::Chat("hi".into())));
+        assert_eq!(check_args("send_chat", &json!({"text": " hi "})), Ok(CheckedCall::Chat(None, "hi".into())));
         assert!(check_args("session_status", &json!([])).is_err());
+    }
+
+    #[test]
+    fn several_sessions_at_once() {
+        let on = vec![("s1".to_owned(), "111111111".to_owned()), ("s2".to_owned(), "222222222".to_owned())];
+        assert_eq!(pick_session(&on, Some("222222222")), Ok("s2".to_owned()));
+        assert_eq!(pick_session(&on, Some("111111111")), Ok("s1".to_owned()));
+        assert!(pick_session(&on, None).unwrap_err().contains("Give peer_id"));
+        assert!(pick_session(&on, Some("333333333")).unwrap_err().contains("not on for 333333333"));
+        assert_eq!(pick_session(&on[..1], None), Ok("s1".to_owned()));
+        assert_eq!(pick_session(&[], None), Err(ERR_NONE_ENABLED.to_owned()));
     }
 
     #[test]
