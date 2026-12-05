@@ -154,11 +154,21 @@ pub fn apply() {
             over.insert("approve-mode".to_owned(), "click".to_owned());
         }
     }
-    // no tray icon of its own: AI Worker is the one program people see
-    config::BUILTIN_SETTINGS
-        .write()
-        .unwrap()
-        .insert("hide-tray".to_owned(), "Y".to_owned());
+    {
+        let mut builtin = config::BUILTIN_SETTINGS.write().unwrap();
+        // no tray icon of its own: AI Worker is the one program people see
+        builtin.insert("hide-tray".to_owned(), "Y".to_owned());
+        // AI Worker runs only the ID and relay servers, no web API: without this the program
+        // derives http://<server>:21114 and calls it for heartbeat, system info and audit, and
+        // every call times out. With "N" the API address is empty and those calls are skipped.
+        // AI Worker chỉ chạy máy chủ ID và chuyển tiếp, không có API web: không có dòng này thì
+        // chương trình tự suy ra http://<máy chủ>:21114 rồi gọi heartbeat, thông tin máy, audit,
+        // lần nào cũng hết giờ. Đặt "N" thì địa chỉ API rỗng và các lần gọi đó bị bỏ qua.
+        builtin.insert(
+            config::keys::OPTION_REGISTER_DEVICE.to_owned(),
+            "N".to_owned(),
+        );
+    }
     config::OVERWRITE_DISPLAY_SETTINGS.write().unwrap().insert(
         config::keys::OPTION_CODEC_PREFERENCE.to_owned(),
         "auto".to_owned(),
