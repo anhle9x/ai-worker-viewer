@@ -160,7 +160,10 @@ jobs:
           sed -i '/dpiAware/d' res/manifest.xml
           pushd ./libs/portable
           pip3 install -r requirements.txt
-          python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/rustdesk.exe
+          # The installed program must be <app name>.exe: the silent install registers the
+          # service and its settings under that name, and the packer names its folder after it.
+          mv ../../rustdesk/rustdesk.exe "../../rustdesk/${{ env.APP_NAME }}.exe"
+          python3 ./generate.py -f ../../rustdesk/ -o . -e "../../rustdesk/${{ env.APP_NAME }}.exe"
           popd
           mkdir -p ./Output
           mv ./target/release/rustdesk-portable-packer.exe ./Output/${{ env.OUT_NAME }}-${{ env.VERSION }}-x86_64.exe
@@ -169,10 +172,9 @@ jobs:
         uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce # v2
 
       - name: Build msi
-        # preprocess.py looks for <app-name>.exe in the dist folder, so the copy is renamed.
+        # preprocess.py looks for <app-name>.exe in the dist folder (renamed in the step above).
         run: |
           cp -r ./rustdesk ./rustdesk-msi
-          mv ./rustdesk-msi/rustdesk.exe ./rustdesk-msi/${{ env.APP_NAME }}.exe
           pushd ./res/msi
           python preprocess.py --arp -d ../../rustdesk-msi --app-name ${{ env.APP_NAME }}
           nuget restore msi.sln
