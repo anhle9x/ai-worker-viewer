@@ -659,8 +659,10 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                                   ])
                             ]
                           : <Widget>[]) +
-                      // AI Worker Viewer: there is no help site; an empty link hides Help.
-                      (help != null && link != null && link.isNotEmpty
+                      // AI Worker Viewer: there is no help site. A doc key without a
+                      // translation comes back as the key itself, so only a real web
+                      // address shows Help (a bare key made macOS answer -50).
+                      (help != null && link != null && link.startsWith('https://')
                           ? <Widget>[
                               Center(
                                   child: InkWell(
