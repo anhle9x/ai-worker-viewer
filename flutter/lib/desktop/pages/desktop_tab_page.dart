@@ -20,6 +20,8 @@ class DesktopTabPage extends StatefulWidget {
 
   static void onAddSetting(
       {SettingsTabKey initialPage = SettingsTabKey.general}) {
+    // AI Worker Viewer: the staff edition has no Settings, from any entry point.
+    if (bind.isIncomingOnly()) return;
     try {
       DesktopTabController tabController = Get.find<DesktopTabController>();
       tabController.add(TabInfo(
