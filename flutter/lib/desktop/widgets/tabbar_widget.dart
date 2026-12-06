@@ -641,6 +641,13 @@ class _DesktopTabState extends State<DesktopTab>
                         child: const SizedBox(
                           width: 78,
                         )),
+                    // AI Worker Viewer: the admin edition says so in its title bar.
+                    if (tabType == DesktopTabType.main && bind.isOutgoingOnly())
+                      Text(
+                        '$displayAppName · ${translate("Admin")}',
+                        style: TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w600),
+                      ).marginOnly(left: isMacOS ? 0 : 10, right: 10),
                     Offstage(
                       offstage: kUseCompatibleUiMode || isMacOS,
                       child: Row(children: [
