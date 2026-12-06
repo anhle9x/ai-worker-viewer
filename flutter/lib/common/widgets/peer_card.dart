@@ -590,14 +590,9 @@ abstract class BasePeerCard extends StatelessWidget {
       menuItems.add(_terminalRunAsAdminAction(context));
     }
 
-    if (isDesktop && peer.platform != kPeerPlatformAndroid) {
-      menuItems.add(_tcpTunnelingAction(context));
-    }
-    if (isWindows && peer.platform == kPeerPlatformWindows) {
-      menuItems.add(_rdpAction(context, peer.id));
-    }
+    // AI Worker Viewer: no TCP tunneling, RDP or "Request approval" here.
+    // Staff always accept each session, so approval was the same as Connect.
     menuItems.add(MenuEntryDivider<String>());
-    menuItems.add(_requestApprovalAction(context));
     // menuItems.add(await _openNewConnInOptAction(peer.id));
     if (!isWeb) {
       menuItems.add(await _forceAlwaysRelayAction(peer.id));
