@@ -953,15 +953,18 @@ pub fn get_async_job_status() -> String {
 #[inline]
 pub fn get_langs() -> String {
     use serde_json::json;
-    let hide_cjk = crate::lang::cjk_ui_unavailable();
-    let mut x: Vec<(&str, String)> = crate::lang::LANGS
+    let x: Vec<(&str, &str)> = crate::lang::LANGS
         .iter()
-        .filter(|a| !hide_cjk || !crate::lang::is_cjk_lang(a.0))
-        .map(|a| (a.0, format!("{} ({})", a.1, a.0)))
+        .filter(|a| MENU_LANGS.contains(&a.0))
+        .map(|a| (a.0, a.1))
         .collect();
-    x.sort_by(|a, b| a.0.cmp(b.0));
     json!(x).to_string()
 }
+
+/// The languages offered in the Language menu, besides Default (which follows the
+/// system). The other translations stay built in, for Default and for a choice
+/// saved before the menu was cut down.
+const MENU_LANGS: &[&str] = &["en", "vi"];
 
 // Preserve relative paths for existing configurations and only remove accidental
 // surrounding whitespace. Config values are not shell-expanded (for example, `~`).
@@ -1768,6 +1771,18 @@ pub fn is_remote_modify_enabled_by_control_permissions() -> Option<bool> {
 #[cfg(test)]
 mod tests {
     use super::validate_windows_service_video_save_directory;
+
+    #[test]
+    fn language_menu_offers_only_english_and_vietnamese() {
+        let langs: Vec<(String, String)> = serde_json::from_str(&super::get_langs()).unwrap();
+        assert_eq!(
+            langs,
+            vec![
+                ("en".to_owned(), "English".to_owned()),
+                ("vi".to_owned(), "Tiếng Việt".to_owned()),
+            ]
+        );
+    }
 
     #[test]
     fn validate_service_video_save_directory() {

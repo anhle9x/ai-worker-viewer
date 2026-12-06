@@ -397,14 +397,15 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         children: [
           Column(
             children: [
-              if (!isOutgoingOnly)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    translate("Your Desktop"),
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  // The admin build only connects out: name it so the person
+                  // sees at once which edition is open.
+                  translate(isOutgoingOnly ? "Admin" : "Your Desktop"),
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
+              ),
             ],
           ),
           SizedBox(
