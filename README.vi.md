@@ -8,48 +8,43 @@ AI Worker Viewer là bản sửa từ [RustDesk](https://github.com/rustdesk/rus
 
 ## Cách hoạt động
 
-- **Máy chủ của bạn.** Các máy tìm nhau qua máy chủ RustDesk của chính bạn (`hbbs` và `hbbr`), chạy với khoá bắt buộc. Không đi qua máy chủ công cộng của RustDesk.
-- **Nhân viên đồng ý từng lần.** App được đặt để hỏi người ngồi ở máy trước mỗi phiên (`approve-mode = 'click'`), kèm mật khẩu dùng một lần.
-- **Admin nối bằng chính app này.** Gõ mã máy nhân viên, hoặc mở link `aiworkerviewer://connection/new/<mã>`. Nút **Điều khiển** trên trang Quản trị của AI Worker để mở link này đang được làm, chưa phát hành.
-- **Không ghi sẵn địa chỉ máy chủ.** Bộ cài AI Worker ghi địa chỉ máy chủ và khoá vào cấu hình của từng máy, nên repo này không chứa thông tin của công ty nào.
+- **Máy chủ của bạn.** Các máy tìm nhau qua máy chủ ID và máy chủ chuyển tiếp do bạn chạy trên máy chủ bảng nhóm AI Worker (`hbbs` và `hbbr`, chạy với khoá bắt buộc). Không đi qua máy chủ công cộng nào. AI Worker dựng cả hai bằng một lệnh: `sudo bash server/viewer-server.sh <tên của bảng>`, xem [Hỗ trợ từ xa bằng AI Worker Viewer](https://github.com/anhle9x/ai-worker/blob/main/docs/INSTALL.vi.md#hỗ-trợ-từ-xa-bằng-ai-worker-viewer-tuỳ-chọn).
+- **Hai bản của cùng một app.** Máy nhân viên chỉ bị điều khiển: mọi kết nối ra đều bị chặn, và người ở máy bấm chấp nhận từng phiên, không cần mật khẩu. Máy của admin chỉ điều khiển máy khác. Bộ cài AI Worker quyết định bản nào, bằng một file chỉ quản trị của máy mới ghi được.
+- **Admin nối từ trang Quản trị của AI Worker.** Mỗi máy nhân viên đã gửi mã Viewer có nút **Điều khiển** ở mục **Máy nhân viên và khoá riêng**; nút này mở `aiworkerviewer://connection/new/<mã>`. Gõ mã vào app cũng được.
+- **Không ghi sẵn địa chỉ máy chủ.** Bộ cài ghi địa chỉ máy chủ và khoá trên từng máy, nên repo này không chứa thông tin của công ty nào.
 
 ## Tải về
 
-Bản dựng nằm ở trang [Releases](https://github.com/anhle9x/ai-worker-viewer/releases), kèm file mã băm `SHA256SUMS`. Hiện mới dựng bản Windows x64 (`.exe` và `.msi`), chưa ký số, nên Windows SmartScreen có thể cảnh báo ở lần chạy đầu.
+Bản dựng nằm ở trang [Releases](https://github.com/anhle9x/ai-worker-viewer/releases), kèm file mã băm `SHA256SUMS`: Windows x64 (`.exe`) và macOS chip Apple (`.dmg`). Các file chưa ký số, nên Windows SmartScreen hay macOS có thể cảnh báo ở lần chạy đầu. Phần lớn các nhóm không cần tải tay: bộ cài AI Worker mang đúng bản dựng mà `packaging/viewer-lock.json` ghim và kiểm bằng SHA-256.
 
 ## Cấu hình
 
-App đọc file `AIWorkerViewer2.toml`:
+App đọc file `ai-worker-viewer.json`:
 
-| Hệ điều hành | Thư mục |
+| Hệ điều hành | File |
 |---|---|
-| Windows, đã cài dạng dịch vụ | `C:\Windows\ServiceProfiles\LocalService\AppData\Roaming\AIWorkerViewer\config\` |
-| Windows, chạy không cài | `%APPDATA%\AIWorkerViewer\config\` |
-| macOS | `~/Library/Preferences/io.github.anhle9x.AIWorkerViewer/` |
+| Windows | cạnh chương trình đã cài, `C:\Program Files\AIWorkerViewer\ai-worker-viewer.json` |
+| macOS | `/Library/Application Support/AIWorkerViewer/ai-worker-viewer.json` |
+| Linux | `/etc/ai-worker-viewer/ai-worker-viewer.json` |
 
-```toml
-rendezvous_server = 'board.example.com:21116'
-
-[options]
-custom-rendezvous-server = 'board.example.com'
-relay-server = 'board.example.com'
-key = '<khoá công khai của hbbs, id_ed25519.pub>'
-approve-mode = 'click'
-verification-method = 'use-temporary-password'
+```json
+{"role": "staff", "server": "board.example.com", "key": "<khoá công khai của hbbs, id_ed25519.pub>"}
 ```
 
-Thay `board.example.com` bằng máy chủ của bạn. Máy chủ cần mở cổng 21115–21117/tcp và 21116/udp cho mạng của nhân viên và admin.
+`role` là `staff` hoặc `admin`; thiếu file hay file hỏng thì tính là `staff`. Thay `board.example.com` bằng máy chủ của bạn. Máy chủ cần mở cổng 21115–21117/tcp và 21116/udp cho mạng của nhân viên và admin.
 
 ## Khác gì so với RustDesk 1.5.3
 
-- Tên app `AIWorkerViewer`, hiện là "AI Worker Viewer", đặt trong bản fork [ai-worker-viewer-common](https://github.com/anhle9x/ai-worker-viewer-common) của `hbb_common`. Tên không có dấu cách vì lệnh tạo dịch vụ Windows và lệnh `taskkill` dùng tên này mà không bọc ngoặc kép. Khi tên khác RustDesk, app bỏ việc kiểm bản mới của RustDesk và mở link `aiworkerviewer://` thay cho `rustdesk://`.
+- Tên app `AIWorkerViewer`, hiện là "AI Worker Viewer", đặt trong bản fork [ai-worker-viewer-common](https://github.com/anhle9x/ai-worker-viewer-common) của `hbb_common`. Tên không có dấu cách vì lệnh tạo dịch vụ Windows và lệnh `taskkill` dùng tên này mà không bọc ngoặc kép. Khi tên khác RustDesk, app bỏ việc kiểm bản mới của RustDesk và mở link `aiworkerviewer://` thay cho `rustdesk://`. Chương trình phát hành, thư viện lõi và các phần phụ trên Windows đều mang tên AI Worker Viewer.
 - Định danh `io.github.anhle9x` (tổ chức) và `io.github.anhle9x.aiworkerviewer` (bundle id và gói Android) thay cho `com.carriez`.
+- Bản nhân viên và bản admin như trên (`src/ai_worker_role.rs`). Bản nhân viên chỉ hiện mã máy và lời nhắc bấm Chấp nhận: không có Cài đặt, Giới thiệu hay mật khẩu dùng một lần. Bản admin có tiêu đề Admin, menu kết nối giữ Kết nối, Gửi file, Xem camera và Terminal, bỏ thẻ Discovered, và chạy một máy chủ MCP nhỏ để công cụ AI trên máy admin xem được phiên (`src/mcp.rs`).
+- Menu Ngôn ngữ chỉ còn tiếng Anh và tiếng Việt. Không có biểu tượng khay riêng, và không gọi tới máy chủ API web, thứ AI Worker không chạy.
 - Biểu tượng AI Worker, tên sản phẩm và mô tả trên Windows.
-- [`.github/workflows/ai-worker-viewer.yml`](.github/workflows/ai-worker-viewer.yml) dựng file `.exe` và `.msi` cho Windows x64, chưa ký số. Chạy bằng tay, hoặc đẩy thẻ `viewer-<số bản>` để đăng bản phát hành thử. Các workflow gốc vẫn để trong repo nhưng đã tắt.
+- [`.github/workflows/ai-worker-viewer.yml`](.github/workflows/ai-worker-viewer.yml) dựng file `.exe` và `.msi` cho Windows x64 và file `.dmg` cho macOS (mặc định Intel, chip Apple khi chọn), chưa ký số. Chạy bằng tay, hoặc đẩy thẻ `viewer-<số bản>` để đăng bản phát hành thử. Các workflow gốc vẫn để trong repo nhưng đã tắt.
 
 ## Dựng
 
-Chạy workflow **AI Worker Viewer (Windows x64)** ở thẻ Actions. Muốn dựng trên máy mình thì làm theo [hướng dẫn dựng](https://rustdesk.com/docs/en/dev/build/) của RustDesk với repo này, tải bằng `git clone --recurse-submodules`.
+Chạy workflow **AI Worker Viewer** ở thẻ Actions. Muốn dựng trên máy mình thì làm theo [hướng dẫn dựng](https://rustdesk.com/docs/en/dev/build/) của RustDesk với repo này, tải bằng `git clone --recurse-submodules`.
 
 ## Giấy phép
 
