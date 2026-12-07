@@ -40,11 +40,19 @@ App đọc file `ai-worker-viewer.json`:
 - Bản nhân viên và bản admin như trên (`src/ai_worker_role.rs`). Bản nhân viên chỉ hiện mã máy và lời nhắc bấm Chấp nhận: không có Cài đặt, Giới thiệu hay mật khẩu dùng một lần. Bản admin có tiêu đề Admin, menu kết nối giữ Kết nối, Gửi file, Xem camera và Terminal, bỏ thẻ Discovered, và chạy một máy chủ MCP nhỏ để công cụ AI trên máy admin xem được phiên (`src/mcp.rs`).
 - Menu Ngôn ngữ chỉ còn tiếng Anh và tiếng Việt. Không có biểu tượng khay riêng, và không gọi tới máy chủ API web, thứ AI Worker không chạy.
 - Biểu tượng AI Worker, tên sản phẩm và mô tả trên Windows.
-- [`.github/workflows/ai-worker-viewer.yml`](.github/workflows/ai-worker-viewer.yml) dựng file `.exe` và `.msi` cho Windows x64 và file `.dmg` cho macOS (mặc định Intel, chip Apple khi chọn), chưa ký số. Chạy bằng tay, hoặc đẩy thẻ `viewer-<số bản>` để đăng bản phát hành thử. Các workflow gốc vẫn để trong repo nhưng đã tắt.
+- [`.github/workflows/ai-worker-viewer.yml`](.github/workflows/ai-worker-viewer.yml) dựng file `.exe` và `.msi` cho Windows x64 và file `.dmg` cho macOS (mặc định Intel, chip Apple khi chọn), chưa ký số, để ở phần artifact của lượt chạy. Workflow chỉ chạy bằng tay. Các workflow gốc vẫn để trong repo nhưng đã tắt.
 
 ## Dựng
 
 Chạy workflow **AI Worker Viewer** ở thẻ Actions. Muốn dựng trên máy mình thì làm theo [hướng dẫn dựng](https://rustdesk.com/docs/en/dev/build/) của RustDesk với repo này, tải bằng `git clone --recurse-submodules`.
+
+## Phát hành
+
+Mỗi bản là một bản phát hành thử mang thẻ `aw-<số bản gốc>-<n>`, ví dụ `aw-1.5.3-5`, đăng bằng tay:
+
+1. Chạy workflow **AI Worker Viewer** trên commit đó và lấy file từ phần artifact. Khi máy Mac chip Apple của GitHub đang bận, dựng app Mac trên một máy Mac từ cùng commit.
+2. Đăng bản phát hành thử trên commit đó, kèm file `.exe`, file `.dmg` và một file `SHA256SUMS` cho chúng: `gh release create aw-1.5.3-6 --prerelease --target <commit> <các file>`. Ghi trong phần ghi chú mỗi file dựng ở đâu.
+3. Trong AI Worker, ghim bản đó ở `packaging/viewer-lock.json` (thẻ, tên và SHA-256 của từng file): bộ cài chỉ lấy đúng bản dựng này.
 
 ## Giấy phép
 

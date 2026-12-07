@@ -40,11 +40,19 @@ The app reads `ai-worker-viewer.json`:
 - The staff and admin editions above (`src/ai_worker_role.rs`). The staff edition shows only its ID and a tip to click Accept: no Settings, About or one-time password. The admin edition is titled Admin, keeps Connect, Transfer file, View camera and Terminal in its connect menus, has no Discovered tab, and runs a small MCP server so AI tools on the admin's computer can see a session (`src/mcp.rs`).
 - Only English and Vietnamese in the Language menu. No tray icon of its own, and no calls to a web API server, which AI Worker does not run.
 - AI Worker icons, and the Windows product name and description.
-- [`.github/workflows/ai-worker-viewer.yml`](.github/workflows/ai-worker-viewer.yml) builds the Windows x64 `.exe` and `.msi` and a macOS `.dmg` (Intel by default, Apple silicon on request), unsigned. Run it by hand, or push a tag `viewer-<version>` to publish a pre-release. The upstream workflows are kept in the tree but switched off.
+- [`.github/workflows/ai-worker-viewer.yml`](.github/workflows/ai-worker-viewer.yml) builds the Windows x64 `.exe` and `.msi` and a macOS `.dmg` (Intel by default, Apple silicon on request), unsigned, as artifacts of the run. It runs only by hand. The upstream workflows are kept in the tree but switched off.
 
 ## Build
 
 Run the **AI Worker Viewer** workflow from the Actions tab. To build on your own machine, follow RustDesk's [build guide](https://rustdesk.com/docs/en/dev/build/) with this repository and `git clone --recurse-submodules`.
+
+## Releases
+
+Each release is a pre-release tagged `aw-<upstream version>-<n>`, for example `aw-1.5.3-5`, published by hand:
+
+1. Run the **AI Worker Viewer** workflow on the commit and take the files from its artifacts. When GitHub's Apple silicon Macs are busy, build the Mac app on a Mac from the same commit instead.
+2. Publish the pre-release on that commit with the `.exe`, the `.dmg` and one `SHA256SUMS` for them: `gh release create aw-1.5.3-6 --prerelease --target <commit> <files>`. Say in its notes where each file was built.
+3. In AI Worker, pin it in `packaging/viewer-lock.json` (the tag, each file's name and SHA-256): the installers take only that build.
 
 ## License
 
