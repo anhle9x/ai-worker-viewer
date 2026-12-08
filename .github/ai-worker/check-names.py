@@ -41,13 +41,21 @@ SKIP_TEXT = {"LICENCE", "LICENSE", "LICENSE.txt", "LICENCE.txt"}
 
 
 def allowed_patterns():
-    pats = []
+    # a line is matched against the name and the characters around it (one string, up to a space); a line starting with
+    # "string: " is matched against the whole string instead, for a name that a space cuts off from what makes it internal
+    # một dòng được so với tên cùng các ký tự quanh nó (một chuỗi, tới dấu cách); dòng bắt đầu bằng "string: " được so với cả
+    # chuỗi, cho tên mà dấu cách tách khỏi phần cho thấy nó là nội bộ
+    tokens, strings = [], []
     with open(os.path.join(HERE, "names-allow.txt"), encoding="utf-8") as f:
         for line in f:
             line = line.strip()
-            if line and not line.startswith("#"):
-                pats.append(re.compile(line.encode()))
-    return pats
+            if not line or line.startswith("#"):
+                continue
+            if line.startswith("string: "):
+                strings.append(re.compile(line[len("string: "):].encode()))
+            else:
+                tokens.append(re.compile(line.encode()))
+    return tokens, strings
 
 
 def is_text(data):
@@ -75,7 +83,7 @@ def main(roots):
     # a Windows console writes cp1252 and stops at the first Vietnamese letter: write UTF-8 everywhere
     # cửa sổ lệnh Windows ghi cp1252 và dừng ở chữ tiếng Việt đầu tiên: ghi UTF-8 ở mọi nơi
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    allow = allowed_patterns()
+    allow, allow_strings = allowed_patterns()
     problems, unknown = [], {}
     seen_allowed = 0
     for path, rel in files(roots):
@@ -97,6 +105,9 @@ def main(roots):
         runs = [m.group() for m in ASCII_RUN.finditer(data)]
         runs += [m.group().replace(b"\x00", b"") for m in UTF16_RUN.finditer(data)]
         for run in runs:
+            for p in allow_strings:
+                run, n = p.subn(b" ", run)
+                seen_allowed += n
             for t in TOKEN.finditer(run):
                 token = t.group()
                 # a UTF-16 run can start one byte early and take the last letter of the string before it

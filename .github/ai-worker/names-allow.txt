@@ -23,3 +23,21 @@ RUSTDESK_HWCODEC_NVENC_GPU.*
 # trên x86_64 trình biên dịch nạp một chuỗi ngắn như "RustDesk" (tên dùng để so với tên app, không bao giờ hiện ra) thành một hằng
 # 8 byte, nên byte lệnh kế tiếp (H, tiền tố REX.W, rồi có thể thêm một byte) dính vào nó trong file chạy
 [Rr]ust[Dd]eskH[0-9A-Za-z]?
+# Windows: the virtual display driver and the printer driver keep their own names, because the name is the one written in each
+# driver's .inf. Neither driver ships with AI Worker Viewer (no drivers/ folder in the build), so nothing is installed under these
+# names; the Rust code and the msi's custom action only look for them. If a build ever ships one of the drivers, rename it first.
+# Windows: driver màn hình ảo và driver máy in giữ tên riêng, vì tên đó ghi trong file .inf của từng driver. Không driver nào đi kèm
+# AI Worker Viewer (bản dựng không có thư mục drivers/), nên không có gì được cài dưới các tên này; mã Rust và custom action của msi
+# chỉ tìm chúng. Nếu có bản dựng mang theo một trong hai driver, phải đổi tên trước.
+s?RustDeskIddDriver
+.*RustDeskIddDriver/RustDeskIddDriver\.inf.*
+drivers[/\\]RustDeskPrinterDriver[/\\]RustDeskPrinterDriver\.inf.*
+string: RustDesk v4 Printer Driver
+# Windows: the name of the job id for a print sent between two Viewers (src/server/connection.rs, send_printer_request), glued in
+# the binary to the protocol's message names
+# Windows: tên của mã lệnh in gửi giữa hai Viewer (src/server/connection.rs, send_printer_request), dính liền trong file chạy với
+# tên các thông điệp của giao thức
+.*RustDesk://FsJob//Printer/
+# Windows: the old core library name, kept only so an update deletes a leftover file of that name (src/platform/windows.rs)
+# Windows: tên cũ của thư viện lõi, chỉ để bản cập nhật xoá file còn sót mang tên đó (src/platform/windows.rs)
+\\librustdesk\.dll

@@ -141,6 +141,19 @@ jobs:
             exit 1
           fi
 
+      - name: Give the multi-window plugin AI Worker Viewer's names
+        # the plugin is a pinned git dependency (flutter/pubspec.yaml): fetch it, then change only its file details
+        # (company, copyright), its window class and a log prefix, so the shipped .dll does not carry the original names
+        shell: bash
+        run: |
+          (cd flutter && flutter pub get)
+          d=$(ls -d "$(cygpath -u "$PUB_CACHE")"/git/rustdesk_desktop_multi_window-*/windows | head -1)
+          test -d "$d"
+          sed -i -e 's/"com.carriez"/"AI Worker Viewer"/' \
+                 -e 's/Copyright (C) 2022 com.carriez\. All rights reserved\./Copyright (C) 2022 the desktop_multi_window authors/' "$d/icon.rc"
+          sed -i -e 's/_T("RustdeskMultiWindow")/_T("AIWorkerViewerMultiWindow")/' -e 's/"rustdesk: Flutter window "/"aiworkerviewer: Flutter window "/' "$d/flutter_window.cc"
+          ! grep -n -i -E 'carriez|RustdeskMultiWindow|"rustdesk:' "$d/icon.rc" "$d/flutter_window.cc"
+
       - name: Build
         run: |
           python3 .\build.py --portable --flutter --skip-portable-pack --hwcodec --vram

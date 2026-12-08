@@ -48,6 +48,9 @@ jobs:
       - name: Build the project
         run: |
           cd topmost && git checkout ecd8d6a139eee76845ea66423fb739af450fda90
+          # AI Worker Viewer: the privacy window's title and class carry the app's name (src/privacy_mode/win_topmost_window.rs)
+          (Get-Content WindowInjection/dllmain.cpp) -replace 'RustDeskPrivacyWindow', 'AIWorkerViewerPrivacyWindow' | Set-Content WindowInjection/dllmain.cpp
+          if (-not (Select-String -Quiet 'AIWorkerViewerPrivacyWindowClass' WindowInjection/dllmain.cpp)) { exit 1 }
           msbuild ${{ env.project_path }} -p:Configuration=${{ inputs.configuration }} -p:Platform=${{ inputs.platform }} /p:TargetVersion=${{ inputs.target_version }}
 
       - name: Archive build artifacts
