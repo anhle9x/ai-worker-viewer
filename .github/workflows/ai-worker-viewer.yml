@@ -205,8 +205,10 @@ jobs:
           $view = $db.GetType().InvokeMember("OpenView", "InvokeMethod", $null, $db, @("SELECT ``Name`` FROM ``_Tables``"))
           $view.GetType().InvokeMember("Execute", "InvokeMethod", $null, $view, $null)
           while ($rec = $view.GetType().InvokeMember("Fetch", "InvokeMethod", $null, $view, $null)) {
-            $name = $rec.GetType().InvokeMember("StringData", "GetProperty", $null, $rec, 1)
-            $db.GetType().InvokeMember("Export", "InvokeMethod", $null, $db, @($name, $tables, "$name.idt"))
+            # plain .NET strings: COM refuses the PowerShell wrappers with "Type mismatch"
+            [string]$name = $rec.GetType().InvokeMember("StringData", "GetProperty", $null, $rec, 1)
+            [string]$file = "$name.idt"
+            $db.GetType().InvokeMember("Export", "InvokeMethod", $null, $db, [object[]]@($name, [string]$tables, $file))
           }
           python3 .github/ai-worker/check-names.py ./rustdesk $tables
           if ($LASTEXITCODE -ne 0) { exit 1 }

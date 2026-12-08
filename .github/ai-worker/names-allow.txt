@@ -18,3 +18,8 @@ RUSTDESK_HWCODEC_NVENC_GPU.*
 # the build path of a Flutter plugin fetched under its package name (rustdesk_desktop_multi_window); only a path on the build machine
 # đường dẫn lúc dựng của một plugin Flutter tải về dưới tên gói của nó (rustdesk_desktop_multi_window); chỉ là đường dẫn trên máy dựng
 .*/rustdesk_desktop_multi_window-[0-9a-f]+/.*
+# on x86_64 the compiler loads a short literal such as "RustDesk" (a name compared with the app's name, never shown) as an
+# 8-byte immediate, so the next instruction byte (H, the REX.W prefix, then maybe one more) sticks to it in the binary
+# trên x86_64 trình biên dịch nạp một chuỗi ngắn như "RustDesk" (tên dùng để so với tên app, không bao giờ hiện ra) thành một hằng
+# 8 byte, nên byte lệnh kế tiếp (H, tiền tố REX.W, rồi có thể thêm một byte) dính vào nó trong file chạy
+[Rr]ust[Dd]eskH[0-9A-Za-z]?
