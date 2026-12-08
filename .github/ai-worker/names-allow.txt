@@ -1,0 +1,20 @@
+# Strings in the built programs that carry the original name and may stay: check-names.py reads one regular expression per line,
+# matched against the whole string. Each one is internal: the user never sees it, and renaming it would break the merge with the
+# original project or the protocol between two Viewers. Add a line only for such a string, with a comment saying where it comes from.
+# Các chuỗi trong chương trình đã dựng mang tên gốc mà được giữ: check-names.py đọc mỗi dòng một biểu thức chính quy, so với nguyên
+# chuỗi. Chuỗi nào cũng là nội bộ: người dùng không bao giờ thấy, và đổi tên thì hỏng việc ghép với dự án gốc hay giao thức giữa hai
+# Viewer. Chỉ thêm dòng cho chuỗi như vậy, kèm chú thích nói nó từ đâu ra.
+
+# values the two Viewers send each other about the virtual display driver (src/virtual_display_manager.rs, flutter/lib/consts.dart)
+# giá trị hai Viewer gửi nhau về driver màn hình ảo (src/virtual_display_manager.rs, flutter/lib/consts.dart)
+rustdesk_idd
+rustdesk_virtual_displays
+# the folder root an Android Viewer gives for its shared documents in file transfer (flutter/lib/utils/android_documents.dart)
+# gốc thư mục mà Viewer Android dùng cho tài liệu chia sẻ khi chuyển file (flutter/lib/utils/android_documents.dart)
+/@rustdesk/(tree/)?
+# an environment variable the video encoder reads, glued in the binary to the build path of the encoder's source
+# biến môi trường bộ mã hoá video đọc, dính liền trong file chạy với đường dẫn mã nguồn lúc dựng của bộ mã hoá
+RUSTDESK_HWCODEC_NVENC_GPU.*
+# the build path of a Flutter plugin fetched under its package name (rustdesk_desktop_multi_window); only a path on the build machine
+# đường dẫn lúc dựng của một plugin Flutter tải về dưới tên gói của nó (rustdesk_desktop_multi_window); chỉ là đường dẫn trên máy dựng
+.*/rustdesk_desktop_multi_window-[0-9a-f]+/.*

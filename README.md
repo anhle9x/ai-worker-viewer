@@ -8,7 +8,7 @@ AI Worker Viewer is a modified version of [RustDesk](https://github.com/rustdesk
 
 ## How it works
 
-- **Your own server.** Computers find each other through an ID server and a relay that you run on your AI Worker board's server (`hbbs` and `hbbr`, started with a required key). Nothing goes through a public server. AI Worker sets both up with one command: `sudo bash server/viewer-server.sh <board name>`, see [Remote support with AI Worker Viewer](https://github.com/anhle9x/ai-worker/blob/main/docs/INSTALL.md#remote-support-with-ai-worker-viewer-optional).
+- **Your own server.** Computers find each other through an ID server and a relay that you run on your AI Worker board's server (`aiwv-id` and `aiwv-relay`, started with a required key). Nothing goes through a public server. AI Worker sets both up with one command: `sudo bash server/viewer-server.sh <board name>`, see [Remote support with AI Worker Viewer](https://github.com/anhle9x/ai-worker/blob/main/docs/INSTALL.md#remote-support-with-ai-worker-viewer-optional).
 - **Two editions of the same app.** A staff computer can only be controlled: every outgoing connection is refused, and the person accepts each session with a click, with no password. An admin's computer can only control others. The AI Worker installers decide which, in a file only the computer's administrator can write.
 - **Admins connect from the AI Worker Admin page.** Each staff computer that sent its Viewer ID has a **Control** button under **Computers and their keys**; it opens `aiworkerviewer://connection/new/<ID>`. Typing the ID in the app works too.
 - **No server address is built in.** The installers write the server address and key on each computer, so this repository holds no company details.
@@ -28,7 +28,7 @@ The app reads `ai-worker-viewer.json`:
 | Linux | `/etc/ai-worker-viewer/ai-worker-viewer.json` |
 
 ```json
-{"role": "staff", "server": "board.example.com", "key": "<public key of your hbbs, id_ed25519.pub>"}
+{"role": "staff", "server": "board.example.com", "key": "<public key of your ID server, id_ed25519.pub>"}
 ```
 
 `role` is `staff` or `admin`; a missing or broken file counts as `staff`. Replace `board.example.com` with your server. The server needs ports 21115–21117/tcp and 21116/udp open to the networks of your staff and admins.
@@ -40,7 +40,7 @@ The app reads `ai-worker-viewer.json`:
 - The staff and admin editions above (`src/ai_worker_role.rs`). The staff edition shows only its ID and a tip to click Accept: no Settings, About or one-time password. The admin edition is titled Admin, keeps Connect, Transfer file, View camera and Terminal in its connect menus, has no Discovered tab, and runs a small MCP server so AI tools on the admin's computer can see a session (`src/mcp.rs`).
 - Only English and Vietnamese in the Language menu. No tray icon of its own, and no calls to a web API server, which AI Worker does not run.
 - AI Worker icons, and the Windows product name and description.
-- [`.github/workflows/ai-worker-viewer.yml`](.github/workflows/ai-worker-viewer.yml) builds the Windows x64 `.exe` and `.msi` and a macOS `.dmg` (Intel by default, Apple silicon on request), unsigned, as artifacts of the run. It runs only by hand. The upstream workflows are kept in the tree but switched off.
+- [`.github/workflows/ai-worker-viewer.yml`](.github/workflows/ai-worker-viewer.yml) builds the Windows x64 `.exe` and `.msi` and a macOS `.dmg` (Intel by default, Apple silicon on request), unsigned, as artifacts of the run. It runs only by hand. Before packing, it fails when the original name could reach a user's computer: a file or folder name, a text file such as Info.plist or a table of the `.msi`, or a string in a program that is not on the list of internal names in [`.github/ai-worker/names-allow.txt`](.github/ai-worker/names-allow.txt) ([`check-names.py`](.github/ai-worker/check-names.py)). The upstream workflows are kept in the tree but switched off, and the upstream files are left as they are, so updates from RustDesk merge cleanly.
 
 ## Build
 

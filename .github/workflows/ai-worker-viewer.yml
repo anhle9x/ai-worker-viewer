@@ -192,6 +192,27 @@ jobs:
           $msi = Get-ChildItem ./Package/bin/*/Release/en-us/Package.msi | Select-Object -First 1
           mv $msi.FullName ../../Output/${{ env.OUT_NAME }}-${{ env.VERSION }}-x86_64.msi
           popd
+
+      - name: Check the original name does not reach the user's computer
+        # the program folder as installed, and every table of the .msi exported to text (product name, registry, service,
+        # shortcuts...): .github/ai-worker/check-names.py fails the build on a name the user could see
+        run: |
+          $msi = Get-ChildItem ./Output/*.msi | Select-Object -First 1
+          $tables = Join-Path $env:RUNNER_TEMP msi-tables
+          New-Item -ItemType Directory -Force $tables | Out-Null
+          $installer = New-Object -ComObject WindowsInstaller.Installer
+          $db = $installer.GetType().InvokeMember("OpenDatabase", "InvokeMethod", $null, $installer, @($msi.FullName, 0))
+          $view = $db.GetType().InvokeMember("OpenView", "InvokeMethod", $null, $db, @("SELECT ``Name`` FROM ``_Tables``"))
+          $view.GetType().InvokeMember("Execute", "InvokeMethod", $null, $view, $null)
+          while ($rec = $view.GetType().InvokeMember("Fetch", "InvokeMethod", $null, $view, $null)) {
+            $name = $rec.GetType().InvokeMember("StringData", "GetProperty", $null, $rec, 1)
+            $db.GetType().InvokeMember("Export", "InvokeMethod", $null, $db, @($name, $tables, "$name.idt"))
+          }
+          python3 .github/ai-worker/check-names.py ./rustdesk $tables
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Write SHA256SUMS
+        run: |
           # Hash first, write after: piping Get-FileHash ./Output/* into a file in ./Output locks it.
           $sums = Get-ChildItem ./Output -Include *.exe, *.msi -Recurse | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" }
           $sums | Out-File -Encoding ascii ./Output/SHA256SUMS
@@ -330,6 +351,8 @@ jobs:
           # and dyld refuses to load it into the ad-hoc-signed app ("different Team IDs").
           codesign --force --deep -s - "$APP"
           codesign --verify --deep --strict "$APP"
+          # the app as the user gets it: .github/ai-worker/check-names.py fails the build on a name the user could see
+          python3 .github/ai-worker/check-names.py "$APP"
           CREATE_DMG="$(readlink -f "$(command -v create-dmg)")"
           sed -i -e 's/MAXIMUM_UNMOUNTING_ATTEMPTS=3/MAXIMUM_UNMOUNTING_ATTEMPTS=7/' "$CREATE_DMG"
           mkdir -p Output
