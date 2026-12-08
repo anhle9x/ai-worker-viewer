@@ -72,6 +72,9 @@ def files(roots):
 
 
 def main(roots):
+    # a Windows console writes cp1252 and stops at the first Vietnamese letter: write UTF-8 everywhere
+    # cửa sổ lệnh Windows ghi cp1252 và dừng ở chữ tiếng Việt đầu tiên: ghi UTF-8 ở mọi nơi
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     allow = allowed_patterns()
     problems, unknown = [], {}
     seen_allowed = 0
