@@ -297,7 +297,7 @@ class _PeerCardState extends State<_PeerCard>
       elevation: 0,
       margin: EdgeInsets.zero,
       // to-do: memory leak here, more investigation needed.
-      // Continious rebuilds of `Obx()` will cause memory leak here.
+      // Continuous rebuilds of `Obx()` will cause memory leak here.
       // The simple demo does not have this issue.
       child: Obx(
         () => Container(
@@ -582,11 +582,11 @@ abstract class BasePeerCard extends StatelessWidget {
     final List<MenuEntryBase<String>> menuItems = [
       _connectAction(context),
       _transferFileAction(context),
-      _viewCameraAction(context),
-      _terminalAction(context),
+      if (!isViewCameraMenuHidden()) _viewCameraAction(context),
+      if (!isTerminalMenuHidden()) _terminalAction(context),
     ];
 
-    if (peer.platform == kPeerPlatformWindows) {
+    if (peer.platform == kPeerPlatformWindows && !isTerminalMenuHidden()) {
       menuItems.add(_terminalRunAsAdminAction(context));
     }
 
@@ -664,13 +664,17 @@ abstract class BasePeerCard extends StatelessWidget {
       entries: [
         action('Connect'),
         action('Transfer file', isFileTransfer: true),
-        action('View camera', isViewCamera: true),
-        action('Terminal', isTerminal: true),
-        if (peer.platform == kPeerPlatformWindows)
+        if (!isViewCameraMenuHidden()) action('View camera', isViewCamera: true),
+        if (!isTerminalMenuHidden()) action('Terminal', isTerminal: true),
+        if (peer.platform == kPeerPlatformWindows && !isTerminalMenuHidden())
           action('Terminal (Run as administrator)', isTerminalRunAsAdmin: true),
-        if (isDesktop && peer.platform != kPeerPlatformAndroid)
+        if (isDesktop &&
+            peer.platform != kPeerPlatformAndroid &&
+            !isTcpTunnelingMenuHidden())
           action('TCP tunneling', isTcpTunneling: true),
-        if (isWindows && peer.platform == kPeerPlatformWindows)
+        if (isWindows &&
+            peer.platform == kPeerPlatformWindows &&
+            !isTcpTunnelingMenuHidden())
           action('RDP', isRDP: true),
       ],
     );

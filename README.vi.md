@@ -4,7 +4,7 @@ Tiếng Việt | [English](README.md) <!-- i18n-allow -->
 
 App hỗ trợ từ xa của [AI Worker](https://github.com/anhle9x/ai-worker): admin xem và điều khiển máy nhân viên để giúp xử lý sự cố, và chỉ vào được sau khi người ngồi ở máy đó bấm **Chấp nhận**.
 
-AI Worker Viewer là bản sửa từ [RustDesk](https://github.com/rustdesk/rustdesk) 1.5.3. Dự án không liên kết và không được RustDesk hay Purslane Tech Pte. Ltd. bảo trợ.
+AI Worker Viewer là bản sửa từ [RustDesk](https://github.com/rustdesk/rustdesk) 1.5.5. Dự án không liên kết và không được RustDesk hay Purslane Tech Pte. Ltd. bảo trợ.
 
 ## Cách hoạt động
 
@@ -33,7 +33,7 @@ App đọc file `ai-worker-viewer.json`:
 
 `role` là `staff` hoặc `admin`; thiếu file hay file hỏng thì tính là `staff`. Thay `board.example.com` bằng máy chủ của bạn. Máy chủ cần mở cổng 21115–21117/tcp và 21116/udp cho mạng của nhân viên và admin.
 
-## Khác gì so với RustDesk 1.5.3
+## Khác gì so với RustDesk 1.5.5
 
 - Tên app `AIWorkerViewer`, hiện là "AI Worker Viewer", đặt trong bản fork [ai-worker-viewer-common](https://github.com/anhle9x/ai-worker-viewer-common) của `hbb_common`. Tên không có dấu cách vì lệnh tạo dịch vụ Windows và lệnh `taskkill` dùng tên này mà không bọc ngoặc kép. Khi tên khác RustDesk, app bỏ việc kiểm bản mới của RustDesk và mở link `aiworkerviewer://` thay cho `rustdesk://`. Chương trình phát hành, thư viện lõi và các phần phụ trên Windows đều mang tên AI Worker Viewer.
 - Định danh `io.github.anhle9x` (tổ chức) và `io.github.anhle9x.aiworkerviewer` (bundle id và gói Android) thay cho `com.carriez`.
@@ -51,7 +51,7 @@ Chạy workflow **AI Worker Viewer** ở thẻ Actions. Muốn dựng trên máy
 Mỗi bản là một bản phát hành thử mang thẻ `aw-<số bản gốc>-<n>`, ví dụ `aw-1.5.3-5`, đăng bằng tay:
 
 1. Chạy workflow **AI Worker Viewer** trên commit đó và lấy file từ phần artifact. Khi máy Mac chip Apple của GitHub đang bận, dựng app Mac trên một máy Mac từ cùng commit.
-2. Đăng bản phát hành thử trên commit đó, kèm file `.exe`, file `.dmg` và một file `SHA256SUMS` cho chúng: `gh release create aw-1.5.3-6 --prerelease --target <commit> <các file>`. Ghi trong phần ghi chú mỗi file dựng ở đâu.
+2. Đăng bản phát hành thử trên commit đó, kèm file `.exe`, file `.dmg` và một file `SHA256SUMS` cho chúng: `gh release create aw-1.5.5-1 --prerelease --target <commit> <các file>`. Ghi trong phần ghi chú mỗi file dựng ở đâu.
 3. Trong AI Worker, ghim bản đó ở `packaging/viewer-lock.json` (thẻ, tên và SHA-256 của từng file): bộ cài chỉ lấy đúng bản dựng này.
 
 ## Giấy phép

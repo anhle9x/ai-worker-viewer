@@ -4,7 +4,7 @@
 
 The remote support app of [AI Worker](https://github.com/anhle9x/ai-worker): an admin sees and controls a staff computer to help, and only after the person at that computer clicks **Accept**.
 
-AI Worker Viewer is a modified version of [RustDesk](https://github.com/rustdesk/rustdesk) 1.5.3. It is not affiliated with or endorsed by the RustDesk project or Purslane Tech Pte. Ltd.
+AI Worker Viewer is a modified version of [RustDesk](https://github.com/rustdesk/rustdesk) 1.5.5. It is not affiliated with or endorsed by the RustDesk project or Purslane Tech Pte. Ltd.
 
 ## How it works
 
@@ -33,7 +33,7 @@ The app reads `ai-worker-viewer.json`:
 
 `role` is `staff` or `admin`; a missing or broken file counts as `staff`. Replace `board.example.com` with your server. The server needs ports 21115–21117/tcp and 21116/udp open to the networks of your staff and admins.
 
-## Changes from RustDesk 1.5.3
+## Changes from RustDesk 1.5.5
 
 - App name `AIWorkerViewer`, shown as "AI Worker Viewer", set in the [ai-worker-viewer-common](https://github.com/anhle9x/ai-worker-viewer-common) fork of `hbb_common`. The name has no spaces because Windows service and `taskkill` commands use it unquoted. With a name other than RustDesk the app skips RustDesk's update check and opens `aiworkerviewer://` links instead of `rustdesk://`. The shipped program, its core library and its Windows helpers carry the AI Worker Viewer name.
 - Identifiers `io.github.anhle9x` (organization) and `io.github.anhle9x.aiworkerviewer` (bundle id and Android package) instead of `com.carriez`.
@@ -51,7 +51,7 @@ Run the **AI Worker Viewer** workflow from the Actions tab. To build on your own
 Each release is a pre-release tagged `aw-<upstream version>-<n>`, for example `aw-1.5.3-5`, published by hand:
 
 1. Run the **AI Worker Viewer** workflow on the commit and take the files from its artifacts. When GitHub's Apple silicon Macs are busy, build the Mac app on a Mac from the same commit instead.
-2. Publish the pre-release on that commit with the `.exe`, the `.dmg` and one `SHA256SUMS` for them: `gh release create aw-1.5.3-6 --prerelease --target <commit> <files>`. Say in its notes where each file was built.
+2. Publish the pre-release on that commit with the `.exe`, the `.dmg` and one `SHA256SUMS` for them: `gh release create aw-1.5.5-1 --prerelease --target <commit> <files>`. Say in its notes where each file was built.
 3. In AI Worker, pin it in `packaging/viewer-lock.json` (the tag, each file's name and SHA-256): the installers take only that build.
 
 ## License
