@@ -1,0 +1,14 @@
+#!/bin/bash
+# AI Worker Viewer: on purge, remove the service's settings; the role file in /etc/ai-worker-viewer is left to
+# whoever wrote it (the AI Worker package). From res/DEBIAN/postrm, renamed.
+# AI Worker Viewer: khi purge, xoá cấu hình của dịch vụ; file vai trò trong /etc/ai-worker-viewer để bên đã ghi nó
+# (gói AI Worker) lo. Lấy từ res/DEBIAN/postrm, đã đổi tên.
+set -e
+
+case $1 in
+	purge)
+		rm -rf /root/.config/aiworkerviewer || true
+		;;
+esac
+
+exit 0

@@ -1,0 +1,18 @@
+#!/bin/bash
+# AI Worker Viewer: link the program and start its service (from res/DEBIAN/postinst, renamed).
+# AI Worker Viewer: tạo lối tắt chương trình và bật dịch vụ (lấy từ res/DEBIAN/postinst, đã đổi tên).
+set -e
+
+if [ "$1" = configure ]; then
+	INITSYS=$(ls -al /proc/1/exe | awk -F' ' '{print $NF}' | awk -F'/' '{print $NF}')
+	ln -f -s /usr/share/aiworkerviewer/aiworkerviewer /usr/bin/aiworkerviewer
+
+	if [ "systemd" == "$INITSYS" ]; then
+		rm -f /etc/systemd/system/aiworkerviewer.service /usr/lib/systemd/user/aiworkerviewer.service >/dev/null 2>&1 || true
+		mkdir -p /usr/lib/systemd/system/
+		cp /usr/share/aiworkerviewer/files/systemd/aiworkerviewer.service /usr/lib/systemd/system/aiworkerviewer.service
+		systemctl daemon-reload
+		systemctl enable aiworkerviewer
+		systemctl start aiworkerviewer
+	fi
+fi

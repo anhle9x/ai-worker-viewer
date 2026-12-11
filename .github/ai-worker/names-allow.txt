@@ -1,0 +1,43 @@
+# Strings in the built programs that carry the original name and may stay: check-names.py reads one regular expression per line,
+# matched against the whole string. Each one is internal: the user never sees it, and renaming it would break the merge with the
+# original project or the protocol between two Viewers. Add a line only for such a string, with a comment saying where it comes from.
+# Các chuỗi trong chương trình đã dựng mang tên gốc mà được giữ: check-names.py đọc mỗi dòng một biểu thức chính quy, so với nguyên
+# chuỗi. Chuỗi nào cũng là nội bộ: người dùng không bao giờ thấy, và đổi tên thì hỏng việc ghép với dự án gốc hay giao thức giữa hai
+# Viewer. Chỉ thêm dòng cho chuỗi như vậy, kèm chú thích nói nó từ đâu ra.
+
+# values the two Viewers send each other about the virtual display driver (src/virtual_display_manager.rs, flutter/lib/consts.dart)
+# giá trị hai Viewer gửi nhau về driver màn hình ảo (src/virtual_display_manager.rs, flutter/lib/consts.dart)
+rustdesk_idd
+rustdesk_virtual_displays
+# the folder root an Android Viewer gives for its shared documents in file transfer (flutter/lib/utils/android_documents.dart)
+# gốc thư mục mà Viewer Android dùng cho tài liệu chia sẻ khi chuyển file (flutter/lib/utils/android_documents.dart)
+/@rustdesk/(tree/)?
+# an environment variable the video encoder reads, glued in the binary to the build path of the encoder's source
+# biến môi trường bộ mã hoá video đọc, dính liền trong file chạy với đường dẫn mã nguồn lúc dựng của bộ mã hoá
+RUSTDESK_HWCODEC_NVENC_GPU.*
+# the build path of a Flutter plugin fetched under its package name (rustdesk_desktop_multi_window); only a path on the build machine
+# đường dẫn lúc dựng của một plugin Flutter tải về dưới tên gói của nó (rustdesk_desktop_multi_window); chỉ là đường dẫn trên máy dựng
+.*/rustdesk_desktop_multi_window-[0-9a-f]+/.*
+# on x86_64 the compiler loads a short literal such as "RustDesk" (a name compared with the app's name, never shown) as an
+# 8-byte immediate, so the next instruction byte (H, the REX.W prefix, then maybe one more) sticks to it in the binary
+# trên x86_64 trình biên dịch nạp một chuỗi ngắn như "RustDesk" (tên dùng để so với tên app, không bao giờ hiện ra) thành một hằng
+# 8 byte, nên byte lệnh kế tiếp (H, tiền tố REX.W, rồi có thể thêm một byte) dính vào nó trong file chạy
+[Rr]ust[Dd]eskH[0-9A-Za-z]?
+# Windows: the virtual display driver and the printer driver keep their own names, because the name is the one written in each
+# driver's .inf. Neither driver ships with AI Worker Viewer (no drivers/ folder in the build), so nothing is installed under these
+# names; the Rust code and the msi's custom action only look for them. If a build ever ships one of the drivers, rename it first.
+# Windows: driver màn hình ảo và driver máy in giữ tên riêng, vì tên đó ghi trong file .inf của từng driver. Không driver nào đi kèm
+# AI Worker Viewer (bản dựng không có thư mục drivers/), nên không có gì được cài dưới các tên này; mã Rust và custom action của msi
+# chỉ tìm chúng. Nếu có bản dựng mang theo một trong hai driver, phải đổi tên trước.
+s?RustDeskIddDriver
+.*RustDeskIddDriver/RustDeskIddDriver\.inf.*
+drivers[/\\]RustDeskPrinterDriver[/\\]RustDeskPrinterDriver\.inf.*
+string: RustDesk v4 Printer Driver
+# Windows: the name of the job id for a print sent between two Viewers (src/server/connection.rs, send_printer_request), glued in
+# the binary to the protocol's message names
+# Windows: tên của mã lệnh in gửi giữa hai Viewer (src/server/connection.rs, send_printer_request), dính liền trong file chạy với
+# tên các thông điệp của giao thức
+.*RustDesk://FsJob//Printer/
+# Windows: the old core library name, kept only so an update deletes a leftover file of that name (src/platform/windows.rs)
+# Windows: tên cũ của thư viện lõi, chỉ để bản cập nhật xoá file còn sót mang tên đó (src/platform/windows.rs)
+\\librustdesk\.dll

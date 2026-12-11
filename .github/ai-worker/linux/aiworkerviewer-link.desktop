@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=AI Worker Viewer
+NoDisplay=true
+MimeType=x-scheme-handler/aiworkerviewer;
+TryExec=aiworkerviewer
+Exec=aiworkerviewer %u
+Icon=aiworkerviewer
+Terminal=false
+Type=Application
+StartupNotify=false
+StartupWMClass=aiworkerviewer

@@ -1,0 +1,20 @@
+#!/bin/bash
+# AI Worker Viewer: stop and remove the service before removal (from res/DEBIAN/prerm, renamed).
+# AI Worker Viewer: dừng và gỡ dịch vụ trước khi gỡ gói (lấy từ res/DEBIAN/prerm, đã đổi tên).
+set -e
+
+case $1 in
+	remove|upgrade)
+		INITSYS=$(ls -al /proc/1/exe | awk -F' ' '{print $NF}' | awk -F'/' '{print $NF}')
+		rm -f /usr/bin/aiworkerviewer
+
+		if [ "systemd" == "${INITSYS}" ]; then
+			systemctl stop aiworkerviewer || true
+			systemctl disable aiworkerviewer || true
+			rm -f /etc/systemd/system/aiworkerviewer.service /usr/lib/systemd/system/aiworkerviewer.service || true
+			rm -f /usr/lib/systemd/user/aiworkerviewer.service >/dev/null 2>&1 || true
+		fi
+		;;
+esac
+
+exit 0
