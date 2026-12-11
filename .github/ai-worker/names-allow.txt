@@ -41,3 +41,9 @@ string: RustDesk v4 Printer Driver
 # Windows: the old core library name, kept only so an update deletes a leftover file of that name (src/platform/windows.rs)
 # Windows: tên cũ của thư viện lõi, chỉ để bản cập nhật xoá file còn sót mang tên đó (src/platform/windows.rs)
 \\librustdesk\.dll
+# Linux: environment variables the core reads or sets for itself (src/platform/linux.rs: a display server override and a test of
+# whether sudo keeps the environment); never shown, glued in the binary to the strings around them
+# Linux: biến môi trường lõi tự đọc hay tự đặt (src/platform/linux.rs: ép chọn display server và phép thử sudo có giữ biến môi trường
+# không); không bao giờ hiện ra, dính liền trong file chạy với các chuỗi quanh nó
+RUSTDESK_FORCED_DISPLAY_SERVER.*
+.*__RUSTDESK_SUDO_E_TEST_.*

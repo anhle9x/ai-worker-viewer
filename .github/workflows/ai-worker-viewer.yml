@@ -492,6 +492,16 @@ jobs:
             export VCPKG_ROOT=/opt/artifacts/vcpkg CARGO_INCREMENTAL=0
             cargo build --locked --lib --features hwcodec,flutter,unix-file-copy-paste --release
             rm -rf target/release/deps target/release/build
+            # the multi-window plugin is a pinned git dependency (flutter/pubspec.yaml): give its windows our icon and rename its
+            # exported flag and log prefix, so the shipped .so does not carry the original name
+            # plugin đa cửa sổ là phụ thuộc git đã ghim (flutter/pubspec.yaml): cho các cửa sổ của nó biểu tượng của mình và đổi tên
+            # biến xuất ra và tiền tố nhật ký, để file .so phát ra không mang tên gốc
+            (cd flutter && flutter pub get)
+            d=$(ls -d "${PUB_CACHE:-$HOME/.pub-cache}"/git/rustdesk_desktop_multi_window-*/linux | head -1)
+            test -d "$d"
+            sed -i -e 's/rustdesk_is_subwindow/aiwv_is_subwindow/g' -e 's/gtk_icon_theme_load_icon(theme, "rustdesk"/gtk_icon_theme_load_icon(theme, "aiworkerviewer"/' \
+                   -e 's/\[rustdesk multi-window plugin\]/[multi-window plugin]/' "$d"/*.cc
+            if grep -n -E 'rustdesk_is_subwindow|"rustdesk"|\[rustdesk ' "$d"/*.cc; then exit 1; fi
             (cd flutter && flutter build linux --release)
             mkdir -p Output
             bash .github/ai-worker/linux/make-deb.sh ${{ env.VERSION }} ${{ env.DEB_ARCH }} \
