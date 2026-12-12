@@ -1,0 +1,16 @@
+#!/bin/bash
+# AI Worker Viewer: stop the running service before an upgrade (from res/DEBIAN/preinst, renamed).
+# AI Worker Viewer: dừng dịch vụ đang chạy trước khi nâng cấp (lấy từ res/DEBIAN/preinst, đã đổi tên).
+set -e
+
+case $1 in
+	install|upgrade)
+		INITSYS=$(ls -al /proc/1/exe | awk -F' ' '{print $NF}' | awk -F'/' '{print $NF}')
+		if [ "systemd" == "${INITSYS}" ]; then
+			systemctl stop aiworkerviewer >/dev/null 2>&1 || true
+			sleep 1
+		fi
+		;;
+esac
+
+exit 0

@@ -1,0 +1,17 @@
+[Desktop Entry]
+Name=AI Worker Viewer
+GenericName=Remote Desktop
+Comment=Remote help through AI Worker
+Exec=aiworkerviewer %u
+Icon=aiworkerviewer
+Terminal=false
+Type=Application
+StartupNotify=true
+Categories=Network;RemoteAccess;GTK;
+Keywords=remote-control;remote-desktop;ai-worker;
+Actions=new-window;
+StartupWMClass=aiworkerviewer
+
+[Desktop Action new-window]
+Name=Open a New Window
+Exec=aiworkerviewer %u
