@@ -25,6 +25,11 @@ const WEBRTC_SUSPECT_GRACE: Duration = Duration::from_secs(3);
 // KCP gets no such hint, only how long since a packet arrived; its endpoint pings an idle peer
 // about every 2s, so this is several missed pings, and matches the 8s WebRTC arrives at.
 const KCP_PEER_SILENCE_LIMIT: Duration = Duration::from_secs(8);
+// A send waits for room in the socket, and with no deadline it waits forever once the far end
+// stops reading: the relay does so while it is stuck sending to a peer that left the network.
+// Một lần gửi chờ socket còn chỗ, và không có hạn thì chờ mãi khi đầu kia thôi đọc: máy chuyển
+// tiếp thôi đọc khi kẹt gửi sang một máy đã rời mạng.
+const PEER_SEND_TIMEOUT: Duration = SEC30;
 #[cfg(feature = "unix-file-copy-paste")]
 use crate::{clipboard::try_empty_clipboard_files, clipboard_file::unix_file_clip};
 use base::{
@@ -289,8 +294,19 @@ impl<T: InvokeUiSession> Remote<T> {
                 let mut webrtc_suspect_since: Option<Instant> = None;
                 let mut last_rx_progress = peer.rx_progress();
                 let mut peer_gone = false;
+                bound_peer_sends(&mut peer, PEER_SEND_TIMEOUT);
 
                 loop {
+                    // Checked here as well as on `self.timer`: a send that ran out of time comes
+                    // back here, and `select!` may pick another send before the timer.
+                    // Kiểm ở đây chứ không chỉ ở `self.timer`: một lần gửi hết giờ quay về đây,
+                    // và `select!` có thể chọn một lần gửi khác trước hẹn giờ.
+                    if last_recv_time.elapsed() >= SEC30 {
+                        log::info!("Nothing from the peer for {:?}, closing", SEC30);
+                        self.handler
+                            .msgbox("error", "Connection Error", "Timeout", "");
+                        break;
+                    }
                     tokio::select! {
                         res = peer.next() => {
                             if let Some(res) = res {
@@ -3188,6 +3204,17 @@ impl Drop for VideoThread {
     }
 }
 
+/// Give every send to the peer a deadline, so a far end that stops reading cannot hold the
+/// session loop past its no-data watchdog. WebRTC streams are built with their own.
+/// Đặt hạn cho mọi lần gửi tới máy kia, để đầu kia thôi đọc không giữ vòng lặp phiên quá
+/// bộ canh không nhận được dữ liệu. Luồng WebRTC đã có hạn riêng khi dựng.
+fn bound_peer_sends(peer: &mut Stream, limit: Duration) {
+    if matches!(peer, Stream::WebRTC(_)) {
+        return;
+    }
+    peer.set_send_timeout(limit.as_millis() as u64);
+}
+
 #[cfg(test)]
 #[cfg(feature = "flutter")]
 mod tests {
@@ -3254,6 +3281,54 @@ mod tests {
             arrives(&mut far).await,
             "a clipboard after the login was held back"
         );
+    }
+
+    // The relay stops reading when the computer on the other side drops off the network, and
+    // a send with no deadline then never returns. Bounded, it fails in time.
+    // Máy chuyển tiếp thôi đọc khi máy bên kia rời mạng, lúc đó lần gửi không có hạn không bao
+    // giờ trả về. Có hạn thì nó báo lỗi kịp lúc.
+    #[tokio::test]
+    async fn a_send_to_a_peer_that_stopped_reading_gives_up() {
+        let (mut remote, mut peer, _far) = remote_and_peer().await;
+        remote.is_connected = true;
+        let big = || {
+            let mut seed = 0x2545_f491_u32;
+            let noise: Vec<u8> = (0..1 << 20)
+                .map(|_| {
+                    seed ^= seed << 13;
+                    seed ^= seed >> 17;
+                    seed ^= seed << 5;
+                    seed as u8
+                })
+                .collect();
+            let mut msg = Message::new();
+            msg.set_clipboard(Clipboard {
+                content: noise.into(),
+                ..Default::default()
+            });
+            Data::Message(msg)
+        };
+        let mut stuck = false;
+        for _ in 0..64 {
+            if timeout(2000, remote.handle_msg_from_ui(big(), &mut peer))
+                .await
+                .is_err()
+            {
+                stuck = true;
+                break;
+            }
+        }
+        assert!(stuck, "the socket never filled up");
+
+        bound_peer_sends(&mut peer, Duration::from_millis(300));
+        let started = Instant::now();
+        assert!(
+            timeout(2000, remote.handle_msg_from_ui(big(), &mut peer))
+                .await
+                .is_ok(),
+            "a bounded send still waited past its deadline"
+        );
+        assert!(started.elapsed() < Duration::from_millis(1500));
     }
 
     #[tokio::test]
