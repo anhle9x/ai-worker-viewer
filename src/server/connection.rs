@@ -397,6 +397,11 @@ pub struct Connection<'a> {
     port_forward_address: String,
     tx_to_cm: mpsc::UnboundedSender<ipc::Data>,
     authorized: bool,
+    // AI Worker: the open-window password this connection was let in with, without a click (ai_worker_role::open_window);
+    // the session ends as soon as the window is turned off, closed or gets another password.
+    // AI Worker: mật khẩu cửa mở mà kết nối này dùng để vào không cần bấm (ai_worker_role::open_window);
+    // phiên kết thúc ngay khi cửa bị tắt, bị đóng hay đổi mật khẩu.
+    open_window: Option<String>,
     // The place among the unauthorized connections; given back at authorization.
     unauthorized_id: Option<UnauthorizedID>,
     require_2fa: Option<totp_rs::TOTP>,
@@ -644,6 +649,7 @@ impl Connection<'_> {
             port_forward_address: "".to_owned(),
             tx_to_cm,
             authorized: false,
+            open_window: None,
             unauthorized_id: Some(unauthorized),
             keyboard: Self::permission(keys::OPTION_ENABLE_KEYBOARD, &control_permissions),
             clipboard: Self::permission(keys::OPTION_ENABLE_CLIPBOARD, &control_permissions),
@@ -1259,6 +1265,13 @@ impl Connection<'_> {
                         conn.turn_on_privacy(impl_key).await;
                     }
                     raii::AuthedConnID::check_wake_lock_on_setting_changed();
+                    // AI Worker: a session let in by the open window ends with it
+                    // AI Worker: phiên vào bằng cửa mở kết thúc cùng với cửa
+                    if conn.open_window_ended() {
+                        conn.send_close_reason_no_retry("This computer no longer lets admins in without asking").await;
+                        conn.on_close("AI Worker open window ended", true).await;
+                        break;
+                    }
                     if let Some((instant, minute)) = conn.auto_disconnect_timer.as_ref() {
                         if instant.elapsed().as_secs() > minute * 60 {
                             conn.send_close_reason_no_retry("Connection failed due to inactivity").await;
@@ -1477,6 +1490,11 @@ impl Connection<'_> {
                     _ = self.timer.tick() => {
                         if last_recv_time.elapsed() >= H1 {
                             bail!("Timeout");
+                        }
+                        // AI Worker: a port forward let in by the open window ends with it, like any other session
+                        // AI Worker: chuyển cổng vào bằng cửa mở kết thúc cùng với cửa, như mọi phiên khác
+                        if self.open_window_ended() {
+                            bail!("AI Worker open window ended");
                         }
                     }
                     Ok(conns) = hbbs_rx.recv() => {
@@ -2762,7 +2780,38 @@ impl Connection<'_> {
         state.failures = 0;
     }
 
+    /// AI Worker: true once a connection let in by the open window has lost it: turned off, closed by an admin, new password.
+    /// The window's end alone does not end a session already in (ai_worker_role::session_password).
+    /// AI Worker: true khi kết nối vào bằng cửa mở đã mất cửa đó: bị tắt, quản trị đóng, đổi mật khẩu.
+    /// Riêng việc cửa hết giờ không kết thúc phiên đã vào (ai_worker_role::session_password).
+    fn open_window_ended(&self) -> bool {
+        match &self.open_window {
+            Some(p) => crate::ai_worker_role::session_password().as_deref() != Some(p.as_str()),
+            None => false,
+        }
+    }
+
     fn validate_password(&mut self, allow_permanent_password: bool) -> bool {
+        // AI Worker: a staff computer takes no password but the open window's. The temporary and permanent
+        // passwords, the logon-screen fallback and recent sessions never let anyone in there.
+        // AI Worker: máy nhân viên không nhận mật khẩu nào ngoài mật khẩu của cửa mở. Mật khẩu tạm, mật khẩu cố định,
+        // lối màn hình đăng nhập và phiên gần đây không bao giờ cho ai vào máy đó.
+        if crate::ai_worker_role::is_staff() {
+            let Some(p) = crate::ai_worker_role::open_window() else {
+                return false;
+            };
+            if !self.validate_password_plain(&p) {
+                return false;
+            }
+            self.set_conn_audit_primary_auth(ConnAuditPrimaryAuth::PermanentPassword);
+            log::info!(
+                "AI Worker Viewer: {} ({}) let in without a click by the open window",
+                self.lr.my_id,
+                self.ip
+            );
+            self.open_window = Some(p);
+            return true;
+        }
         if password::temporary_enabled() {
             let password = password::temporary_password();
             if self.validate_password_plain(&password) {
@@ -3185,9 +3234,16 @@ impl Connection<'_> {
                 crate::get_builtin_option(keys::OPTION_ALLOW_LOGON_SCREEN_PASSWORD) == "Y"
                     && is_logon();
 
-            if (password::approve_mode() == ApproveMode::Click && !allow_logon_screen_password)
-                || password::approve_mode() == ApproveMode::Both && !password::has_valid_password()
-            {
+            // AI Worker: a staff computer asks for a click unless its open window is open (ai_worker_role::open_window)
+            // AI Worker: máy nhân viên hỏi bấm trừ khi cửa mở của nó đang mở (ai_worker_role::open_window)
+            let staff = crate::ai_worker_role::is_staff();
+            let click_only = if staff {
+                crate::ai_worker_role::open_window().is_none()
+            } else {
+                (password::approve_mode() == ApproveMode::Click && !allow_logon_screen_password)
+                    || password::approve_mode() == ApproveMode::Both && !password::has_valid_password()
+            };
+            if click_only {
                 #[cfg(not(any(target_os = "android", target_os = "ios")))]
                 if should_use_terminal_os_login_scope(self.terminal, &lr.os_login.username) {
                     if let Some(keep_alive) = self.prepare_terminal_login_for_authorization().await
@@ -3203,7 +3259,7 @@ impl Connection<'_> {
                         .await;
                 }
                 return true;
-            } else if self.is_recent_session(false) {
+            } else if !staff && self.is_recent_session(false) {
                 if !self.send_logon_response_and_keep_alive().await {
                     return false;
                 }

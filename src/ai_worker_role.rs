@@ -28,6 +28,18 @@ use std::sync::OnceLock;
 
 pub const ROLE_FILE: &str = "ai-worker-viewer.json";
 
+/// The open window of a staff computer: written only by the AI Worker Tunnel service (SYSTEM/root) when the
+/// person signed in lets admins in without a click for a while. `{"until": <unix seconds>, "password": "<random>"}`.
+/// Cửa mở của máy nhân viên: chỉ dịch vụ AI Worker Tunnel (SYSTEM/root) ghi, khi người đăng nhập cho quản trị
+/// vào không cần bấm trong một thời gian. `{"until": <giây unix>, "password": "<ngẫu nhiên>"}`.
+pub const OPEN_FILE: &str = "viewer-open.json";
+
+/// No window lasts longer than this from now, whatever the file says: a file written with a far `until`
+/// (a broken clock, a hand edit) opens nothing.
+/// Không cửa nào kéo dài quá mức này tính từ bây giờ, file ghi gì cũng vậy: file có `until` quá xa
+/// (đồng hồ hỏng, sửa tay) không mở gì.
+pub const OPEN_MAX_SECONDS: i64 = 24 * 3600;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Role {
     Staff,
@@ -124,6 +136,75 @@ fn is_key(s: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || "+/=".contains(c))
 }
 
+/// Read an open-window file: its end and password, when the password is 16 to 64 letters and digits; anything else is refused,
+/// never guessed.
+/// Đọc file cửa mở: giờ hết hạn và mật khẩu, khi mật khẩu dài 16 tới 64 chữ cái và chữ số; sai khác là bỏ, không bao giờ đoán.
+pub fn parse_open_file(text: &str) -> Option<(i64, String)> {
+    let v = serde_json::from_str::<serde_json::Value>(text).ok()?;
+    let until = v.get("until")?.as_i64()?;
+    let password = v.get("password")?.as_str()?;
+    if !(16..=64).contains(&password.len()) || !password.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return None;
+    }
+    Some((until, password.to_owned()))
+}
+
+/// The password that lets someone in now: while `now < until <= now + OPEN_MAX_SECONDS`, else nothing.
+/// Mật khẩu cho người mới vào lúc này: khi `now < until <= now + OPEN_MAX_SECONDS`, còn lại không có gì.
+pub fn parse_open(text: &str, now: i64) -> Option<String> {
+    let (until, password) = parse_open_file(text)?;
+    if until <= now || until > now + OPEN_MAX_SECONDS {
+        return None;
+    }
+    Some(password)
+}
+
+/// The open-window file of a staff computer, read again at each call; nothing on an admin computer or when there is no file.
+/// On macOS and Linux it must be a plain file owned by root (the Tunnel service), so a file the person made cannot open anything.
+/// File cửa mở của máy nhân viên, đọc lại mỗi lần gọi; không có gì trên máy quản trị hay khi không có file.
+/// Trên macOS và Linux file phải là file thường của root (dịch vụ Tunnel), nên file do người dùng tự tạo không mở được gì.
+fn read_open_file() -> Option<String> {
+    if !is_staff() {
+        return None;
+    }
+    let path = role_file()?.parent()?.join(OPEN_FILE);
+    let meta = std::fs::symlink_metadata(&path).ok()?;
+    if !meta.file_type().is_file() || meta.len() > 4096 {
+        return None;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if meta.uid() != 0 {
+            log::error!("{OPEN_FILE}: not owned by root, ignored");
+            return None;
+        }
+    }
+    std::fs::read_to_string(&path).ok()
+}
+
+/// The password a new login may use now. Checked against the clock at each login, so a sleeping computer, a closed tray or a
+/// stopped Tunnel cannot let anyone in after the window's end.
+/// Mật khẩu mà lần đăng nhập mới được dùng lúc này. So với đồng hồ mỗi lần đăng nhập, nên máy ngủ, khay bị tắt hay Tunnel dừng
+/// không cho được ai vào sau giờ hết hạn của cửa.
+pub fn open_window() -> Option<String> {
+    let text = read_open_file()?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_secs() as i64;
+    parse_open(&text, now)
+}
+
+/// The password a session let in by the window keeps it alive with. When the time is up the Tunnel leaves the file with the
+/// same password, so a session already in goes on (the user's choice); when the person turns it off or an admin closes it, the
+/// Tunnel removes the file, and the session ends within a second.
+/// Mật khẩu giữ cho phiên đã vào bằng cửa tiếp tục chạy. Khi hết giờ Tunnel để lại file với cùng mật khẩu, nên phiên đã vào vẫn
+/// chạy tiếp (người dùng chọn vậy); khi người dùng tắt hay quản trị đóng, Tunnel xoá file, và phiên kết thúc trong vòng một giây.
+pub fn session_password() -> Option<String> {
+    parse_open_file(&read_open_file()?).map(|(_, p)| p)
+}
+
 /// Put the role into the settings the rest of the program already obeys.
 /// Called from `load_custom_client`, before any settings are read.
 pub fn apply() {
@@ -199,6 +280,42 @@ mod tests {
         assert_eq!(parse(r#"{"role":"root"}"#).role, None);
         assert_eq!(parse("not json").role, None);
         assert_eq!(parse("").role, None);
+    }
+
+    const PW: &str = "Abcdefgh12345678XyZ9";
+
+    #[test]
+    fn open_window_only_inside_its_time() {
+        let now = 1_000_000;
+        let file = |until: i64, pw: &str| format!(r#"{{"until":{until},"password":"{pw}"}}"#);
+        assert_eq!(parse_open(&file(now + 3600, PW), now).as_deref(), Some(PW));
+        // over, or exactly at its end
+        assert_eq!(parse_open(&file(now - 1, PW), now), None);
+        assert_eq!(parse_open(&file(now, PW), now), None);
+        // too far ahead: a wrong clock or a hand edit opens nothing
+        assert_eq!(parse_open(&file(now + OPEN_MAX_SECONDS + 1, PW), now), None);
+        assert_eq!(parse_open(&file(now + OPEN_MAX_SECONDS, PW), now).as_deref(), Some(PW));
+    }
+
+    #[test]
+    fn open_window_refuses_bad_passwords_and_files() {
+        let now = 1_000_000;
+        let until = now + 60;
+        for pw in ["", "short", "has space in it 123", "Ünïcödé1234567890", &"a".repeat(65)] {
+            assert_eq!(parse_open(&format!(r#"{{"until":{until},"password":"{pw}"}}"#), now), None, "{pw}");
+        }
+        assert_eq!(parse_open(r#"{"until":"9999999999","password":"Abcdefgh12345678"}"#, now), None);
+        assert_eq!(parse_open(r#"{"password":"Abcdefgh12345678"}"#, now), None);
+        assert_eq!(parse_open("not json", now), None);
+    }
+
+    #[test]
+    fn a_session_outlives_the_end_but_not_the_file() {
+        // past its end nobody new comes in, but the password is still read for a session already in
+        let text = format!(r#"{{"until":5,"password":"{PW}"}}"#);
+        assert_eq!(parse_open(&text, 1_000_000), None);
+        assert_eq!(parse_open_file(&text).map(|(_, p)| p).as_deref(), Some(PW));
+        assert_eq!(parse_open_file(r#"{"until":5,"password":"short"}"#), None);
     }
 
     #[test]
