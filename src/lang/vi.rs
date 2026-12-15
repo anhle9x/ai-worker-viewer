@@ -304,6 +304,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Start on boot", "Khởi động cùng hệ thống"),
         ("Start the screen sharing service on boot, requires special permissions", "Khởi động dịch vụ chia sẻ màn hình khi bật máy (cần quyền đặc biệt)"),
         ("Connection not allowed", "Kết nối không được phép"),
+        ("Not allowed: this computer no longer lets admins in without asking", "Không được phép: máy này không còn cho quản trị vào không cần hỏi"),
         ("Legacy mode", "Chế độ cũ"),
         ("Map mode", "Chế độ bản đồ"),
         ("Translate mode", "Chế độ dịch"),

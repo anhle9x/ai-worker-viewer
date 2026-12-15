@@ -5268,6 +5268,24 @@ mod retry_tests {
             false,
         ));
     }
+
+    // AI Worker: a session ended because the staff member closed the open window is not retried
+    // AI Worker: phiên kết thúc vì nhân viên đóng cửa mở thì không thử kết nối lại
+    #[test]
+    fn open_window_ended_is_not_retryable() {
+        assert!(!check_if_retry(
+            "error",
+            "Connection Error",
+            crate::ai_worker_role::OPEN_WINDOW_ENDED,
+            false,
+        ));
+        assert!(check_if_retry(
+            "error",
+            "Connection Error",
+            "This computer no longer lets admins in without asking",
+            false,
+        ));
+    }
 }
 
 pub async fn hc_connection(

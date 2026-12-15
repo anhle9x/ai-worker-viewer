@@ -1268,7 +1268,7 @@ impl Connection<'_> {
                     // AI Worker: a session let in by the open window ends with it
                     // AI Worker: phiên vào bằng cửa mở kết thúc cùng với cửa
                     if conn.open_window_ended() {
-                        conn.send_close_reason_no_retry("This computer no longer lets admins in without asking").await;
+                        conn.send_close_reason_no_retry(crate::ai_worker_role::OPEN_WINDOW_ENDED).await;
                         conn.on_close("AI Worker open window ended", true).await;
                         break;
                     }

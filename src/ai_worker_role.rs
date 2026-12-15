@@ -39,6 +39,11 @@ pub const OPEN_FILE: &str = "viewer-open.json";
 /// Không cửa nào kéo dài quá mức này tính từ bây giờ, file ghi gì cũng vậy: file có `until` quá xa
 /// (đồng hồ hỏng, sửa tay) không mở gì.
 pub const OPEN_MAX_SECONDS: i64 = 24 * 3600;
+/// Why a session let in by the open window ended when the window was turned off or closed. It holds "not allowed", so the admin's
+/// Viewer does not connect again on its own (client::check_if_retry), which would only ask the person to accept.
+/// Lý do phiên vào bằng cửa mở kết thúc khi cửa bị tắt hay bị đóng. Câu có "not allowed", để Viewer của quản trị không tự kết nối lại
+/// (client::check_if_retry), việc đó chỉ khiến người dùng bị hỏi chấp nhận.
+pub const OPEN_WINDOW_ENDED: &str = "Not allowed: this computer no longer lets admins in without asking";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Role {
